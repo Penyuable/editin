@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "id": "prj_01JABCDEFGHJKMNP",
+  "name": "Wedding Rina & Andi",
+  "canvas": { "width": 1080, "height": 1920, "fps": 30, "background": "#000000ff" },
+  "tracks": [
+    {
+      "id": "trk_v1",
+      "type": "video",
+      "muted": false,
+      "hidden": false,
+      "clips": [
+        {
+          "id": "clp_1",
+          "kind": "video",
+          "mediaId": "med_abc",
+          "start": 0,
+          "in": 1.2,
+          "out": 6.8,
+          "speed": 1.0,
+          "transform": {
+            "scale": { "keyframes": [{ "t": 0, "v": 1.0, "ease": "easeOut" }, { "t": 2, "v": 1.15 }] },
+            "position": { "value": [0, 0] },
+            "rotation": { "value": 0 },
+            "opacity": { "value": 1 }
+          },
+          "effects": [{ "id": "fx_1", "type": "vignette", "enabled": true, "intensity": 1, "params": { "amount": { "value": 0.4 } } }],
+          "grade": {
+            "exposure": 0.2,
+            "contrast": 0.1,
+            "highlights": 0,
+            "shadows": 0,
+            "temperature": -5,
+            "tint": 2,
+            "saturation": 0,
+            "curves": { "master": [[0, 0], [0.25, 0.2], [0.75, 0.82], [1, 1]] },
+            "hsl": { "orange": { "h": 0, "s": -0.1, "l": 0.05 } },
+            "lut": { "assetId": "lut_teal_orange", "intensity": 0.7 }
+          },
+          "transitionOut": { "type": "crossfade", "duration": 0.5 },
+          "volume": 1,
+          "fadeIn": 0,
+          "fadeOut": 0
+        }
+      ]
+    }
+  ],
+  "media": [
+    {
+      "id": "med_abc",
+      "kind": "video",
+      "localUri": "file:///storage/clip.mp4",
+      "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "duration": 12.4,
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "hasAudio": true
+    }
+  ]
+}
