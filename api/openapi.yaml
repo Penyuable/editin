@@ -1,0 +1,593 @@
+openapi: 3.1.0
+info:
+  title: Klipr API
+  version: 1.0.0
+  description: |
+    Backend for the Klipr mobile video editor. The backend never processes video in the MVP:
+    it handles auth, project JSON sync, the asset catalog (LUT / preset / font / template),
+    opt-in media backup and billing. Any change here must regenerate packages/api-client in
+    the same commit (WARN-15).
+servers:
+  - url: http://localhost:8080
+    description: local dev
+security:
+  - bearerAuth: []
+tags:
+  - name: health
+  - name: auth
+  - name: projects
+  - name: assets
+  - name: media
+  - name: billing
+paths:
+  /healthz:
+    get:
+      tags: [health]
+      operationId: healthz
+      security: []
+      responses:
+        "200":
+          description: Service is up
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, enum: [ok] }
+
+  /v1/auth/register:
+    post:
+      tags: [auth]
+      operationId: register
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegisterRequest" }
+      responses:
+        "201": { $ref: "#/components/responses/TokenPair" }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /v1/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/TokenPair" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /v1/auth/oauth/google:
+    post:
+      tags: [auth]
+      operationId: oauthGoogle
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OAuthRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/TokenPair" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /v1/auth/oauth/apple:
+    post:
+      tags: [auth]
+      operationId: oauthApple
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OAuthRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/TokenPair" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /v1/auth/refresh:
+    post:
+      tags: [auth]
+      operationId: refresh
+      security: []
+      description: Rotates the refresh token. The old refresh token is revoked; reusing it revokes every session of the user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RefreshRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/TokenPair" }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /v1/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RefreshRequest" }
+      responses:
+        "204": { description: Session revoked (idempotent) }
+
+  /v1/me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /v1/projects:
+    get:
+      tags: [projects]
+      operationId: listProjects
+      parameters:
+        - name: updated_since
+          in: query
+          required: false
+          description: RFC 3339 timestamp; only projects updated strictly after it are returned (tombstones included).
+          schema: { type: string, format: date-time }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 500, default: 200 }
+      responses:
+        "200":
+          description: Project summaries ordered by updatedAt ascending
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, hasMore]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/ProjectSummary" }
+                  hasMore: { type: boolean }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /v1/projects/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      tags: [projects]
+      operationId: getProject
+      responses:
+        "200":
+          description: Project with full JSON document
+          headers:
+            ETag: { $ref: "#/components/headers/VersionETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      tags: [projects]
+      operationId: putProject
+      description: |
+        Optimistic concurrency. `If-Match` carries the version the client based its edit on
+        ("0" when creating). When the server version differs, responds 409 with the server copy.
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: { type: string, pattern: '^"?[0-9]+"?$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProjectWrite" }
+      responses:
+        "200":
+          description: Saved
+          headers:
+            ETag: { $ref: "#/components/headers/VersionETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "201":
+          description: Created
+          headers:
+            ETag: { $ref: "#/components/headers/VersionETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409":
+          description: Server version is newer (or project deleted)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Conflict" }
+        "413": { $ref: "#/components/responses/Error" }
+        "428": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [projects]
+      operationId: deleteProject
+      responses:
+        "204": { description: Soft deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /v1/assets:
+    get:
+      tags: [assets]
+      operationId: listAssets
+      parameters:
+        - name: type
+          in: query
+          required: true
+          schema: { $ref: "#/components/schemas/AssetType" }
+      responses:
+        "200":
+          description: Official assets plus the caller's own
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Asset" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /v1/assets/upload-url:
+    post:
+      tags: [assets]
+      operationId: createAssetUploadUrl
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetUploadRequest" }
+      responses:
+        "201":
+          description: Asset row created and presigned PUT URL issued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetUploadResponse" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /v1/assets/{id}/download-url:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [assets]
+      operationId: getAssetDownloadUrl
+      responses:
+        "200":
+          description: Presigned GET URL
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PresignedUrl" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /v1/media/upload-url:
+    post:
+      tags: [media]
+      operationId: createMediaUploadUrl
+      description: |
+        Opt-in media backup. The client must only call this after explicit user consent in the UI
+        (WARN-05); `userConsent` must be true or the request is rejected.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MediaUploadRequest" }
+      responses:
+        "201":
+          description: Backup row created and presigned PUT URL issued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MediaUploadResponse" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /v1/media/complete:
+    post:
+      tags: [media]
+      operationId: completeMediaUpload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [backupId]
+              properties:
+                backupId: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Backup marked complete after the object was verified in storage
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MediaBackup" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /v1/billing/verify:
+    post:
+      tags: [billing]
+      operationId: verifyPurchase
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VerifyPurchaseRequest" }
+      responses:
+        "200":
+          description: Purchase verified with the store; entitlement stored server-side
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Entitlement" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "402": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /v1/webhooks/google:
+    post:
+      tags: [billing]
+      operationId: googleWebhook
+      security: []
+      description: Google Play Real-time Developer Notifications delivered by Pub/Sub push (authenticated with a Google-signed OIDC token).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "204": { description: Accepted }
+        "401": { $ref: "#/components/responses/Error" }
+  /v1/webhooks/apple:
+    post:
+      tags: [billing]
+      operationId: appleWebhook
+      security: []
+      description: App Store Server Notifications V2 (signedPayload JWS, verified against the Apple root CA).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [signedPayload]
+              properties:
+                signedPayload: { type: string }
+      responses:
+        "204": { description: Accepted }
+        "400": { $ref: "#/components/responses/Error" }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    ProjectId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, pattern: '^prj_[0-9A-Za-z]{10,40}$' }
+  headers:
+    VersionETag:
+      description: Quoted project version, e.g. "3"
+      schema: { type: string }
+  responses:
+    TokenPair:
+      description: Access + refresh tokens
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/TokenPair" }
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+    RegisterRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 8, maxLength: 128 }
+        name: { type: string, maxLength: 100 }
+        deviceId: { type: string, maxLength: 128 }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+        deviceId: { type: string, maxLength: 128 }
+    OAuthRequest:
+      type: object
+      required: [idToken]
+      properties:
+        idToken: { type: string, description: ID token from Google Sign-In / Sign in with Apple }
+        nonce: { type: string, description: Raw nonce (Apple) that was hashed into the token }
+        name: { type: string, maxLength: 100, description: Apple only sends the name on first sign-in }
+        deviceId: { type: string, maxLength: 128 }
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string }
+    TokenPair:
+      type: object
+      required: [accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, user]
+      properties:
+        accessToken: { type: string }
+        accessTokenExpiresAt: { type: string, format: date-time }
+        refreshToken: { type: string }
+        refreshTokenExpiresAt: { type: string, format: date-time }
+        user: { $ref: "#/components/schemas/Me" }
+    Me:
+      type: object
+      required: [id, name, authProvider, pro]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: [string, "null"] }
+        name: { type: string }
+        authProvider: { type: string, enum: [email, google, apple] }
+        pro: { type: boolean, description: Entitlement computed server-side from verified receipts (WARN-04) }
+    ProjectSummary:
+      type: object
+      required: [id, name, version, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        version: { type: integer, format: int64 }
+        thumbnailKey: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        deletedAt: { type: [string, "null"], format: date-time }
+    Project:
+      allOf:
+        - $ref: "#/components/schemas/ProjectSummary"
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: object
+              additionalProperties: true
+              description: Project document (schemaVersion'ed JSON, see packages/project-model)
+    ProjectWrite:
+      type: object
+      required: [name, data]
+      properties:
+        name: { type: string, maxLength: 200 }
+        thumbnailKey: { type: [string, "null"] }
+        data:
+          type: object
+          required: [schemaVersion, id]
+          additionalProperties: true
+          properties:
+            schemaVersion: { type: integer, minimum: 1 }
+            id: { type: string }
+    Conflict:
+      type: object
+      required: [error, server]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, enum: [version_conflict, project_deleted] }
+            message: { type: string }
+        server: { $ref: "#/components/schemas/Project" }
+    AssetType:
+      type: string
+      enum: [lut, preset, font, template, sticker]
+    Asset:
+      type: object
+      required: [id, type, name, official, isPremium, meta, updatedAt]
+      properties:
+        id: { type: string }
+        type: { $ref: "#/components/schemas/AssetType" }
+        name: { type: string }
+        official: { type: boolean }
+        isPremium: { type: boolean }
+        meta: { type: object, additionalProperties: true }
+        updatedAt: { type: string, format: date-time }
+    AssetUploadRequest:
+      type: object
+      required: [type, name, contentType, size]
+      properties:
+        type: { type: string, enum: [lut, preset] }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        contentType: { type: string, enum: [text/plain, application/json, application/octet-stream] }
+        size: { type: integer, minimum: 1, maximum: 10485760 }
+        meta: { type: object, additionalProperties: true }
+    AssetUploadResponse:
+      type: object
+      required: [asset, upload]
+      properties:
+        asset: { $ref: "#/components/schemas/Asset" }
+        upload: { $ref: "#/components/schemas/PresignedUrl" }
+    PresignedUrl:
+      type: object
+      required: [url, method, expiresAt]
+      properties:
+        url: { type: string, format: uri }
+        method: { type: string, enum: [GET, PUT] }
+        expiresAt: { type: string, format: date-time }
+        headers:
+          type: object
+          additionalProperties: { type: string }
+    MediaUploadRequest:
+      type: object
+      required: [hash, size, contentType, userConsent]
+      properties:
+        hash: { type: string, pattern: '^sha256:[0-9a-f]{64}$' }
+        size: { type: integer, minimum: 1, maximum: 5368709120 }
+        contentType: { type: string, pattern: '^(video|image|audio)/[a-z0-9.+-]+$' }
+        userConsent: { type: boolean, const: true }
+    MediaUploadResponse:
+      type: object
+      required: [backup, upload]
+      properties:
+        backup: { $ref: "#/components/schemas/MediaBackup" }
+        upload: { $ref: "#/components/schemas/PresignedUrl" }
+    MediaBackup:
+      type: object
+      required: [id, hash, size, status]
+      properties:
+        id: { type: string, format: uuid }
+        hash: { type: string }
+        size: { type: integer, format: int64 }
+        status: { type: string, enum: [pending, complete, failed] }
+    VerifyPurchaseRequest:
+      type: object
+      required: [platform, productId]
+      properties:
+        platform: { type: string, enum: [google, apple] }
+        productId: { type: string }
+        purchaseToken: { type: string, description: Google Play purchase token }
+        signedTransaction: { type: string, description: StoreKit 2 JWS transaction }
+    Entitlement:
+      type: object
+      required: [pro, platform, productId, status]
+      properties:
+        pro: { type: boolean }
+        platform: { type: string, enum: [google, apple] }
+        productId: { type: string }
+        status: { type: string, enum: [active, grace, expired, revoked, paused] }
+        expiresAt: { type: [string, "null"], format: date-time }
