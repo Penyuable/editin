@@ -1,6 +1,10 @@
 {
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
-    "strict": true
-  }
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "resolveJsonModule": true,
+    "types": ["jest"]
+  },
+  "include": ["src", "expo-env.d.ts", ".expo/types/**/*.ts"]
 }

@@ -1,0 +1,68 @@
+# E2E (TUGAS 7.1): import -> edit -> grading -> export.
+# Precondition: a test video is present in the device gallery (CI pushes one with
+# `adb push e2e/fixtures/test_1080p.mp4 /sdcard/DCIM/` and triggers a media scan).
+appId: app.klipr.mobile
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: new-project
+- assertVisible:
+    id: timeline
+# Import from the system picker
+- tapOn:
+    id: import
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn:
+          text: "Allow.*"
+          optional: true
+      - tapOn:
+          index: 0
+          id: ".*thumbnail.*"
+          optional: true
+      - tapOn:
+          text: "test_1080p.*"
+          optional: true
+      - tapOn:
+          text: "(Select|Add|Done|Pilih|Tambah)"
+          optional: true
+- extendedWaitUntil:
+    visible:
+      id: timeline
+    timeout: 30000
+# Select the clip (center of the first video lane) and split it
+- tapOn:
+    id: timeline
+    point: "55%,40%"
+- tapOn:
+    id: split
+- tapOn:
+    id: undo
+- tapOn:
+    id: redo
+# Color grading
+- tapOn:
+    id: panel-color
+- tapOn:
+    text: "(Exposure|Eksposur)"
+- swipe:
+    from: { text: "(Exposure|Eksposur)" }
+    direction: RIGHT
+- tapOn:
+    text: "(Curves|Kurva)"
+- tapOn:
+    text: "(LUT)"
+# Export
+- tapOn:
+    id: export
+- tapOn:
+    id: start-export
+- extendedWaitUntil:
+    visible:
+      id: export-status
+    timeout: 180000
+- assertVisible:
+    text: "(Saved to your gallery|Tersimpan di galeri)"
