@@ -1,0 +1,23 @@
+// ===== Layer placement & compositing =====
+// Sources are fitted "contain" into the canvas, then the clip transform is applied.
+// position is in canvas units ([1,0] = one canvas width right), rotation in degrees clockwise.
+
+// Returns the source uv for canvas uv, or a value outside [0,1] when the pixel is not covered.
+KL_FN vec2 kl_layer_uv(vec2 uv, vec4 sizes, vec4 tr) {
+  float canvasAspect = sizes.x / sizes.y;
+  float srcAspect = sizes.z / sizes.w;
+  vec2 fit = srcAspect > canvasAspect ? vec2(1.0, canvasAspect / srcAspect) : vec2(srcAspect / canvasAspect, 1.0);
+  vec2 p = uv - vec2(0.5) - tr.xy;
+  p.x = p.x * canvasAspect;
+  float a = -tr.w * PI / 180.0;
+  float cs = cos(a);
+  float sn = sin(a);
+  p = vec2(p.x * cs - p.y * sn, p.x * sn + p.y * cs);
+  p = p / max(tr.z, 1e-4);
+  p.x = p.x / canvasAspect;
+  return p / fit + vec2(0.5);
+}
+
+KL_FN float kl_inside(vec2 s) {
+  return (s.x >= 0.0 && s.x <= 1.0 && s.y >= 0.0 && s.y <= 1.0) ? 1.0 : 0.0;
+}

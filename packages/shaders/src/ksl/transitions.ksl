@@ -1,0 +1,93 @@
+// ===== Transitions (15) =====
+// Signature: vec4 kl_tr_<type>(TEX2D a, TEX2D b, vec2 uv, float t, float aspect)
+//   a = outgoing layer, b = incoming layer, t = progress 0..1, aspect = width/height.
+
+KL_FN vec4 kl_tr_crossfade(TEX2D a, TEX2D b, vec2 uv, float t, float aspect) {
+  return kl_mix4(SAMPLE(a, uv), SAMPLE(b, uv), t);
+}
+
+KL_FN vec4 kl_tr_fadeBlack(TEX2D a, TEX2D b, vec2 uv, float t, float aspect) {
+  vec4 k = vec4(0.0, 0.0, 0.0, 1.0);
+  return t < 0.5 ? kl_mix4(SAMPLE(a, uv), k, t * 2.0) : kl_mix4(k, SAMPLE(b, uv), t * 2.0 - 1.0);
+}
+
+KL_FN vec4 kl_tr_fadeWhite(TEX2D a, TEX2D b, vec2 uv, float t, float aspect) {
+  vec4 w = vec4(1.0);
+  return t < 0.5 ? kl_mix4(SAMPLE(a, uv), w, t * 2.0) : kl_mix4(w, SAMPLE(b, uv), t * 2.0 - 1.0);
+}
+
+KL_FN float kl_ease(float t) { return t * t * (3.0 - 2.0 * t); }
+
+KL_FN vec4 kl_tr_slideLeft(TEX2D a, TEX2D b, vec2 uv, float t, float aspect) {
+  float e = kl_ease(t);
+  return uv.x < 1.0 - e ? SAMPLE(a, uv + vec2(e, 0.0)) : SAMPLE(b, uv - vec2(1.0 - e, 0.0));
+}
+
+KL_FN vec4 kl_tr_slideRight(TEX2D a, TEX2D b, vec2 uv, float t, float aspect) {
+  float e = kl_ease(t);
+  return uv.x > e ? SAMPLE(a, uv - vec2(e, 0.0)) : SAMPLE(b, uv + vec2(1.0 - e, 0.0));
+}
+
+KL_FN vec4 kl_tr_slideUp(TEX2D a, TEX2D b, vec2 uv, float t, float aspect) {
+  float e = kl_ease(t);
+  return uv.y < 1.0 - e ? SAMPLE(a, uv + vec2(0.0, e)) : SAMPLE(b, uv - vec2(0.0, 1.0 - e));
+}
+
+KL_FN vec4 kl_tr_slideDown(TEX2D a, TEX2D b, vec2 uv, float t, float aspect) {
+  float e = kl_ease(t);
+  return uv.y > e ? SAMPLE(a, uv - vec2(0.0, e)) : SAMPLE(b, uv + vec2(0.0, 1.0 - e));
+}
+
+KL_FN vec4 kl_tr_zoomIn(TEX2D a, TEX2D b, vec2 uv, float t, float aspect) {
+  float s = 1.0 + kl_ease(t) * 1.5;
+  vec4 ca = SAMPLE(a, (uv - vec2(0.5)) / s + vec2(0.5));
+  return kl_mix4(ca, SAMPLE(b, uv), smoothstep(0.3, 1.0, t));
+}
+
+KL_FN vec4 kl_tr_zoomOut(TEX2D a, TEX2D b, vec2 uv, float t, float aspect) {
+  float s = 2.5 - kl_ease(t) * 1.5;
+  vec4 cb = SAMPLE(b, (uv - vec2(0.5)) / s + vec2(0.5));
+  return kl_mix4(SAMPLE(a, uv), cb, smoothstep(0.0, 0.7, t));
+}
+
+KL_FN vec4 kl_tr_wipe(TEX2D a, TEX2D b, vec2 uv, float edge, float coord) {
+  float m = smoothstep(edge - 0.02, edge + 0.02, coord);
+  return kl_mix4(SAMPLE(b, uv), SAMPLE(a, uv), m);
+}
+
+KL_FN vec4 kl_tr_wipeLeft(TEX2D a, TEX2D b, vec2 uv, float t, float aspect) {
+  // New clip is revealed from the right edge moving left.
+  return kl_tr_wipe(b, a, uv, 1.0 - t * 1.04 + 0.02, uv.x);
+}
+
+KL_FN vec4 kl_tr_wipeRight(TEX2D a, TEX2D b, vec2 uv, float t, float aspect) {
+  return kl_tr_wipe(a, b, uv, t * 1.04 - 0.02, uv.x);
+}
+
+KL_FN vec4 kl_tr_wipeUp(TEX2D a, TEX2D b, vec2 uv, float t, float aspect) {
+  return kl_tr_wipe(b, a, uv, 1.0 - t * 1.04 + 0.02, uv.y);
+}
+
+KL_FN vec4 kl_tr_wipeDown(TEX2D a, TEX2D b, vec2 uv, float t, float aspect) {
+  return kl_tr_wipe(a, b, uv, t * 1.04 - 0.02, uv.y);
+}
+
+KL_FN vec4 kl_tr_circleOpen(TEX2D a, TEX2D b, vec2 uv, float t, float aspect) {
+  vec2 d = (uv - vec2(0.5)) * vec2(aspect, 1.0);
+  float maxR = length(vec2(aspect, 1.0)) * 0.5;
+  float r = t * maxR * 1.05;
+  float m = smoothstep(r - 0.01, r + 0.01, length(d));
+  return kl_mix4(SAMPLE(b, uv), SAMPLE(a, uv), m);
+}
+
+KL_FN vec4 kl_tr_glitch(TEX2D a, TEX2D b, vec2 uv, float t, float aspect) {
+  float strength = 1.0 - abs(t - 0.5) * 2.0;
+  float row = floor(uv.y * 24.0);
+  float n = kl_hash(vec2(row, floor(t * 20.0))) - 0.5;
+  vec2 o = vec2(n * strength * 0.15, 0.0);
+  vec4 ca = SAMPLE(a, uv + o);
+  vec4 cb = SAMPLE(b, uv + o);
+  vec4 c = t < 0.5 ? ca : cb;
+  float r = t < 0.5 ? SAMPLE(a, uv + o * 1.5).r : SAMPLE(b, uv + o * 1.5).r;
+  return vec4(r, c.g, c.b, c.a);
+}

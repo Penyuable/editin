@@ -1,0 +1,271 @@
+{
+ "tolerance": {
+  "perChannel": 3,
+  "maxBadFraction": 0.002
+ },
+ "size": {
+  "width": 192,
+  "height": 108
+ },
+ "source": "source.png",
+ "lut": "test_lut_17.cube",
+ "cases": [
+  {
+   "name": "grade_neutral",
+   "grade": {
+    "exposure": 0,
+    "contrast": 0,
+    "highlights": 0,
+    "shadows": 0,
+    "temperature": 0,
+    "tint": 0,
+    "saturation": 0,
+    "curves": {},
+    "hsl": {}
+   },
+   "lut": false
+  },
+  {
+   "name": "grade_exposure_plus1",
+   "grade": {
+    "exposure": 1,
+    "contrast": 0,
+    "highlights": 0,
+    "shadows": 0,
+    "temperature": 0,
+    "tint": 0,
+    "saturation": 0,
+    "curves": {},
+    "hsl": {}
+   },
+   "lut": false
+  },
+  {
+   "name": "grade_exposure_minus1",
+   "grade": {
+    "exposure": -1,
+    "contrast": 0,
+    "highlights": 0,
+    "shadows": 0,
+    "temperature": 0,
+    "tint": 0,
+    "saturation": 0,
+    "curves": {},
+    "hsl": {}
+   },
+   "lut": false
+  },
+  {
+   "name": "grade_contrast",
+   "grade": {
+    "exposure": 0,
+    "contrast": 0.5,
+    "highlights": 0,
+    "shadows": 0,
+    "temperature": 0,
+    "tint": 0,
+    "saturation": 0,
+    "curves": {},
+    "hsl": {}
+   },
+   "lut": false
+  },
+  {
+   "name": "grade_highlights_shadows",
+   "grade": {
+    "exposure": 0,
+    "contrast": 0,
+    "highlights": -0.6,
+    "shadows": 0.6,
+    "temperature": 0,
+    "tint": 0,
+    "saturation": 0,
+    "curves": {},
+    "hsl": {}
+   },
+   "lut": false
+  },
+  {
+   "name": "grade_wb_warm",
+   "grade": {
+    "exposure": 0,
+    "contrast": 0,
+    "highlights": 0,
+    "shadows": 0,
+    "temperature": 60,
+    "tint": -20,
+    "saturation": 0,
+    "curves": {},
+    "hsl": {}
+   },
+   "lut": false
+  },
+  {
+   "name": "grade_saturation",
+   "grade": {
+    "exposure": 0,
+    "contrast": 0,
+    "highlights": 0,
+    "shadows": 0,
+    "temperature": 0,
+    "tint": 0,
+    "saturation": -0.7,
+    "curves": {},
+    "hsl": {}
+   },
+   "lut": false
+  },
+  {
+   "name": "grade_curves",
+   "grade": {
+    "exposure": 0,
+    "contrast": 0,
+    "highlights": 0,
+    "shadows": 0,
+    "temperature": 0,
+    "tint": 0,
+    "saturation": 0,
+    "curves": {
+     "master": [
+      [
+       0,
+       0
+      ],
+      [
+       0.25,
+       0.2
+      ],
+      [
+       0.75,
+       0.82
+      ],
+      [
+       1,
+       1
+      ]
+     ],
+     "b": [
+      [
+       0,
+       0.1
+      ],
+      [
+       1,
+       0.9
+      ]
+     ]
+    },
+    "hsl": {}
+   },
+   "lut": false
+  },
+  {
+   "name": "grade_hsl",
+   "grade": {
+    "exposure": 0,
+    "contrast": 0,
+    "highlights": 0,
+    "shadows": 0,
+    "temperature": 0,
+    "tint": 0,
+    "saturation": 0,
+    "curves": {},
+    "hsl": {
+     "orange": {
+      "h": 0.3,
+      "s": -0.4,
+      "l": 0.2
+     },
+     "blue": {
+      "h": -0.5,
+      "s": 0.5,
+      "l": -0.3
+     }
+    }
+   },
+   "lut": false
+  },
+  {
+   "name": "grade_lut",
+   "grade": {
+    "exposure": 0,
+    "contrast": 0,
+    "highlights": 0,
+    "shadows": 0,
+    "temperature": 0,
+    "tint": 0,
+    "saturation": 0,
+    "curves": {},
+    "hsl": {},
+    "lut": {
+     "assetId": "lut_test",
+     "intensity": 1
+    }
+   },
+   "lut": true
+  },
+  {
+   "name": "grade_lut_half",
+   "grade": {
+    "exposure": 0,
+    "contrast": 0,
+    "highlights": 0,
+    "shadows": 0,
+    "temperature": 0,
+    "tint": 0,
+    "saturation": 0,
+    "curves": {},
+    "hsl": {},
+    "lut": {
+     "assetId": "lut_test",
+     "intensity": 0.5
+    }
+   },
+   "lut": true
+  },
+  {
+   "name": "grade_prd_example",
+   "grade": {
+    "exposure": 0.2,
+    "contrast": 0.1,
+    "highlights": 0,
+    "shadows": 0,
+    "temperature": -5,
+    "tint": 2,
+    "saturation": 0,
+    "curves": {
+     "master": [
+      [
+       0,
+       0
+      ],
+      [
+       0.25,
+       0.2
+      ],
+      [
+       0.75,
+       0.82
+      ],
+      [
+       1,
+       1
+      ]
+     ]
+    },
+    "hsl": {
+     "orange": {
+      "h": 0,
+      "s": -0.1,
+      "l": 0.05
+     }
+    },
+    "lut": {
+     "assetId": "lut_test",
+     "intensity": 0.7
+    }
+   },
+   "lut": true
+  }
+ ]
+}

@@ -1,0 +1,421 @@
+{
+  "programs": [
+    {
+      "name": "layer",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 2,
+      "glslOnly": false
+    },
+    {
+      "name": "layer_oes",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 2,
+      "glslOnly": true
+    },
+    {
+      "name": "grade",
+      "textures": [
+        "src",
+        "curves",
+        "lut"
+      ],
+      "uniforms": 13,
+      "glslOnly": false
+    },
+    {
+      "name": "blit",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "split",
+      "textures": [
+        "a",
+        "b"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "fx_blur",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 2,
+      "glslOnly": false
+    },
+    {
+      "name": "fx_vignette",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 2,
+      "glslOnly": false
+    },
+    {
+      "name": "fx_grain",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 2,
+      "glslOnly": false
+    },
+    {
+      "name": "fx_glow",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 2,
+      "glslOnly": false
+    },
+    {
+      "name": "fx_rgbSplit",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 2,
+      "glslOnly": false
+    },
+    {
+      "name": "fx_sharpen",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 2,
+      "glslOnly": false
+    },
+    {
+      "name": "fx_pixelate",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 2,
+      "glslOnly": false
+    },
+    {
+      "name": "fx_mirror",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 2,
+      "glslOnly": false
+    },
+    {
+      "name": "fx_invert",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 2,
+      "glslOnly": false
+    },
+    {
+      "name": "fx_monochrome",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 2,
+      "glslOnly": false
+    },
+    {
+      "name": "fx_sepia",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 2,
+      "glslOnly": false
+    },
+    {
+      "name": "fx_posterize",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 2,
+      "glslOnly": false
+    },
+    {
+      "name": "fx_zoomBlur",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 2,
+      "glslOnly": false
+    },
+    {
+      "name": "fx_scanlines",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 2,
+      "glslOnly": false
+    },
+    {
+      "name": "fx_filmFade",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 2,
+      "glslOnly": false
+    },
+    {
+      "name": "fx_duotone",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 2,
+      "glslOnly": false
+    },
+    {
+      "name": "fx_shake",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 2,
+      "glslOnly": false
+    },
+    {
+      "name": "fx_kaleidoscope",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 2,
+      "glslOnly": false
+    },
+    {
+      "name": "fx_fisheye",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 2,
+      "glslOnly": false
+    },
+    {
+      "name": "fx_vhs",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 2,
+      "glslOnly": false
+    },
+    {
+      "name": "tr_crossfade",
+      "textures": [
+        "a",
+        "b"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tr_fadeBlack",
+      "textures": [
+        "a",
+        "b"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tr_fadeWhite",
+      "textures": [
+        "a",
+        "b"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tr_slideLeft",
+      "textures": [
+        "a",
+        "b"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tr_slideRight",
+      "textures": [
+        "a",
+        "b"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tr_slideUp",
+      "textures": [
+        "a",
+        "b"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tr_slideDown",
+      "textures": [
+        "a",
+        "b"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tr_zoomIn",
+      "textures": [
+        "a",
+        "b"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tr_zoomOut",
+      "textures": [
+        "a",
+        "b"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tr_wipeLeft",
+      "textures": [
+        "a",
+        "b"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tr_wipeRight",
+      "textures": [
+        "a",
+        "b"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tr_wipeUp",
+      "textures": [
+        "a",
+        "b"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tr_wipeDown",
+      "textures": [
+        "a",
+        "b"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tr_circleOpen",
+      "textures": [
+        "a",
+        "b"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tr_glitch",
+      "textures": [
+        "a",
+        "b"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    }
+  ],
+  "effectParamOrder": {
+    "blur": [
+      "radius"
+    ],
+    "vignette": [
+      "amount",
+      "softness"
+    ],
+    "grain": [
+      "amount",
+      "size"
+    ],
+    "glow": [
+      "threshold",
+      "radius"
+    ],
+    "rgbSplit": [
+      "amount",
+      "angle"
+    ],
+    "sharpen": [
+      "amount"
+    ],
+    "pixelate": [
+      "size"
+    ],
+    "mirror": [
+      "axis"
+    ],
+    "invert": [],
+    "monochrome": [],
+    "sepia": [],
+    "posterize": [
+      "levels"
+    ],
+    "zoomBlur": [
+      "amount"
+    ],
+    "scanlines": [
+      "density"
+    ],
+    "filmFade": [
+      "lift"
+    ],
+    "duotone": [
+      "hueA",
+      "hueB"
+    ],
+    "shake": [
+      "amount",
+      "speed"
+    ],
+    "kaleidoscope": [
+      "segments"
+    ],
+    "fisheye": [
+      "amount"
+    ],
+    "vhs": [
+      "jitter"
+    ]
+  },
+  "transitions": [
+    "crossfade",
+    "fadeBlack",
+    "fadeWhite",
+    "slideLeft",
+    "slideRight",
+    "slideUp",
+    "slideDown",
+    "zoomIn",
+    "zoomOut",
+    "wipeLeft",
+    "wipeRight",
+    "wipeUp",
+    "wipeDown",
+    "circleOpen",
+    "glitch"
+  ]
+}

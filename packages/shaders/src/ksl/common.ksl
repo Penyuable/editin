@@ -1,0 +1,49 @@
+// ===== KSL common math =====
+// Dialect rules (checked by the generator, compiled by glslang + metal in CI):
+//  * types vec2/vec3/vec4/float/int/bool only; no arrays, no inout, no 'f' suffixes
+//  * float literals always written with a decimal point (GLSL has no implicit int->float)
+//  * clamp/mix/min/max/pow/step on vectors take vector arguments only (Metal overloads)
+//  * texture access only through SAMPLE / SAMPLE3D; atan2 via kl_atan2; modulo via kl_mod
+
+KL_FN float kl_mod(float x, float y) { return x - y * floor(x / y); }
+KL_FN float kl_luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+KL_FN vec3 kl_sat3(vec3 c) { return clamp(c, vec3(0.0), vec3(1.0)); }
+KL_FN vec3 kl_mix3(vec3 a, vec3 b, float t) { return a + (b - a) * t; }
+KL_FN vec4 kl_mix4(vec4 a, vec4 b, float t) { return a + (b - a) * t; }
+KL_FN float kl_hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+
+// BT.1886 display gamma (Rec.709 video is encoded for a 2.4 display EOTF).
+KL_FN vec3 kl_to_linear(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.4)); }
+KL_FN vec3 kl_to_gamma(vec3 c) { return pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)); }
+
+KL_FN vec3 kl_rgb2hsl(vec3 c) {
+  float mx = max(c.r, max(c.g, c.b));
+  float mn = min(c.r, min(c.g, c.b));
+  float l = (mx + mn) * 0.5;
+  float d = mx - mn;
+  if (d < 1e-6) { return vec3(0.0, 0.0, l); }
+  float s = l > 0.5 ? d / (2.0 - mx - mn) : d / (mx + mn);
+  float h;
+  if (mx == c.r) { h = (c.g - c.b) / d + (c.g < c.b ? 6.0 : 0.0); }
+  else if (mx == c.g) { h = (c.b - c.r) / d + 2.0; }
+  else { h = (c.r - c.g) / d + 4.0; }
+  return vec3(h / 6.0, s, l);
+}
+
+KL_FN float kl_hue2rgb(float p, float q, float t) {
+  float tt = kl_mod(t, 1.0);
+  if (tt < 1.0 / 6.0) { return p + (q - p) * 6.0 * tt; }
+  if (tt < 0.5) { return q; }
+  if (tt < 2.0 / 3.0) { return p + (q - p) * (2.0 / 3.0 - tt) * 6.0; }
+  return p;
+}
+
+KL_FN vec3 kl_hsl2rgb(vec3 hsl) {
+  if (hsl.y < 1e-6) { return vec3(hsl.z); }
+  float q = hsl.z < 0.5 ? hsl.z * (1.0 + hsl.y) : hsl.z + hsl.y - hsl.z * hsl.y;
+  float p = 2.0 * hsl.z - q;
+  return vec3(kl_hue2rgb(p, q, hsl.x + 1.0 / 3.0), kl_hue2rgb(p, q, hsl.x), kl_hue2rgb(p, q, hsl.x - 1.0 / 3.0));
+}
+
+// Premultiplied source-over.
+KL_FN vec4 kl_over(vec4 dst, vec4 src) { return src + dst * (1.0 - src.a); }
