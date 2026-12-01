@@ -18,9 +18,11 @@ ON CONFLICT (id) DO NOTHING
 RETURNING *;
 
 -- name: UpdateProjectIfVersion :one
+-- A write based on the current version also restores a soft-deleted project: the client only
+-- sends it after the user explicitly chose "keep mine" on a project_deleted conflict.
 UPDATE projects
-SET name = $3, data = $4, thumbnail_key = $5, version = version + 1, updated_at = now()
-WHERE id = $1 AND user_id = $2 AND version = sqlc.arg(expected_version) AND deleted_at IS NULL
+SET name = $3, data = $4, thumbnail_key = $5, version = version + 1, updated_at = now(), deleted_at = NULL
+WHERE id = $1 AND user_id = $2 AND version = sqlc.arg(expected_version)
 RETURNING *;
 
 -- name: InsertProjectVersion :exec

@@ -162,6 +162,8 @@ export interface paths {
         /**
          * @description Optimistic concurrency. `If-Match` carries the version the client based its edit on
          *     ("0" when creating). When the server version differs, responds 409 with the server copy.
+         *     A write whose If-Match equals the current version of a soft-deleted project restores it
+         *     (sent only after the user chose "keep mine" on a project_deleted conflict).
          */
         put: operations["putProject"];
         post?: never;

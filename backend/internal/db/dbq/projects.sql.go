@@ -185,8 +185,8 @@ func (q *Queries) SoftDeleteProject(ctx context.Context, arg SoftDeleteProjectPa
 
 const updateProjectIfVersion = `-- name: UpdateProjectIfVersion :one
 UPDATE projects
-SET name = $3, data = $4, thumbnail_key = $5, version = version + 1, updated_at = now()
-WHERE id = $1 AND user_id = $2 AND version = $6 AND deleted_at IS NULL
+SET name = $3, data = $4, thumbnail_key = $5, version = version + 1, updated_at = now(), deleted_at = NULL
+WHERE id = $1 AND user_id = $2 AND version = $6
 RETURNING id, user_id, name, version, data, thumbnail_key, created_at, updated_at, deleted_at
 `
 
@@ -199,6 +199,8 @@ type UpdateProjectIfVersionParams struct {
 	ExpectedVersion int64
 }
 
+// A write based on the current version also restores a soft-deleted project: the client only
+// sends it after the user explicitly chose "keep mine" on a project_deleted conflict.
 func (q *Queries) UpdateProjectIfVersion(ctx context.Context, arg UpdateProjectIfVersionParams) (Project, error) {
 	row := q.db.QueryRow(ctx, updateProjectIfVersion,
 		arg.ID,

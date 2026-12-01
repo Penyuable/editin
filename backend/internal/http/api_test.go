@@ -312,16 +312,22 @@ func TestProjectSync(t *testing.T) {
 	if item["deletedAt"] == nil {
 		t.Fatalf("tombstone missing: %s", l.raw)
 	}
-	r = e.expect(e.do("PUT", path, alice, projectDoc(id, "after-delete"), "If-Match", fmt.Sprint(item["version"])), 409)
+	// A stale write to a deleted project is a project_deleted conflict...
+	r = e.expect(e.do("PUT", path, alice, projectDoc(id, "after-delete"), "If-Match", "2"), 409)
 	if str(r.body, "error", "code") != "project_deleted" {
 		t.Fatalf("expected project_deleted: %s", r.raw)
+	}
+	// ...and a write based on the tombstone version ("keep mine") restores it.
+	r = e.expect(e.do("PUT", path, alice, projectDoc(id, "restored"), "If-Match", fmt.Sprint(item["version"])), 200)
+	if r.body["deletedAt"] != nil || str(r.body, "name") != "restored" {
+		t.Fatalf("restore: %s", r.raw)
 	}
 
 	// History is kept per version.
 	var versions int
 	_ = e.pool.QueryRow(context.Background(), "SELECT count(*) FROM project_versions WHERE project_id=$1", id).Scan(&versions)
-	if versions != 2 {
-		t.Fatalf("project_versions = %d, want 2", versions)
+	if versions != 3 {
+		t.Fatalf("project_versions = %d, want 3", versions)
 	}
 }
 

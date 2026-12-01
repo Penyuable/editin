@@ -36,6 +36,8 @@ type Querier interface {
 	RevokeSessionByHash(ctx context.Context, refreshTokenHash []byte) error
 	SetMediaBackupStatus(ctx context.Context, arg SetMediaBackupStatusParams) (MediaBackup, error)
 	SoftDeleteProject(ctx context.Context, arg SoftDeleteProjectParams) (Project, error)
+	// A write based on the current version also restores a soft-deleted project: the client only
+	// sends it after the user explicitly chose "keep mine" on a project_deleted conflict.
 	UpdateProjectIfVersion(ctx context.Context, arg UpdateProjectIfVersionParams) (Project, error)
 	UpdateSubscriptionStatus(ctx context.Context, arg UpdateSubscriptionStatusParams) (Subscription, error)
 	UpsertSubscription(ctx context.Context, arg UpsertSubscriptionParams) (Subscription, error)
