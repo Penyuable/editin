@@ -1,0 +1,19 @@
+{
+  "name": "@klipr/api-client",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Typed client generated from api/openapi.yaml (regenerate in the same commit as any API change, WARN-15)",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "gen": "npx --yes openapi-typescript@7.13.0 ../../api/openapi.yaml -o src/schema.gen.ts",
+    "check:gen": "npm run gen && git diff --exit-code -- src/schema.gen.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "openapi-fetch": "^0.17.0"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3"
+  }
+}
