@@ -119,6 +119,7 @@ func run() error {
 		Assets:         asset.NewHandler(pool, store, cfg.PresignTTL),
 		Billing:        billing.NewHandler(billingSvc),
 		Queries:        dbq.New(pool),
+		Store:          store,
 		AuthLimiter:    limiter,
 		ClientIPHeader: os.Getenv("CLIENT_IP_HEADER"),
 	}

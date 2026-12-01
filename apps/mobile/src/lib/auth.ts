@@ -103,6 +103,14 @@ export async function logout(): Promise<void> {
   useSession.getState().setMe(null);
 }
 
+/** Permanently delete the account and its server data (store policy / UU PDP). */
+export async function deleteAccount(): Promise<void> {
+  const r = await api.DELETE('/v1/me', { body: { confirm: 'DELETE' } });
+  if (!r.response.ok) throw new AuthError(r.error?.error.code ?? 'network');
+  await store(null);
+  useSession.getState().setMe(null);
+}
+
 /** Restore the session at startup and refresh the server-side Pro flag. */
 export async function restoreSession(): Promise<void> {
   if (!(await readStored())) {

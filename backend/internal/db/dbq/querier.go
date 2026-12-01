@@ -15,6 +15,8 @@ type Querier interface {
 	CreateSession(ctx context.Context, arg CreateSessionParams) (Session, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	CreateUserAsset(ctx context.Context, arg CreateUserAssetParams) (Asset, error)
+	// Account deletion requested by the user (store policy / UU PDP). Cascades to all user data.
+	DeleteUser(ctx context.Context, id uuid.UUID) (int64, error)
 	GetActiveSessionByHash(ctx context.Context, refreshTokenHash []byte) (Session, error)
 	GetAssetForUser(ctx context.Context, arg GetAssetForUserParams) (Asset, error)
 	GetMediaBackup(ctx context.Context, arg GetMediaBackupParams) (MediaBackup, error)

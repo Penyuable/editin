@@ -135,6 +135,26 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Me" }
         "401": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [auth]
+      operationId: deleteMe
+      description: |
+        Permanently deletes the account and all its data (projects, history, assets, media
+        backups, subscriptions records, sessions) and the user's objects in storage.
+        Store subscriptions must still be cancelled in Google Play / the App Store.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm]
+              properties:
+                confirm: { type: string, const: DELETE }
+      responses:
+        "204": { description: Account deleted }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
 
   /v1/projects:
     get:

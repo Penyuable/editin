@@ -100,6 +100,8 @@
     "login": "Sign in",
     "register": "Create account",
     "logout": "Sign out",
+    "deleteAccount": "Delete account",
+    "deleteConfirm": "This permanently deletes your account, synced projects, LUTs, presets and cloud backups. Media on this device is kept. Cancel your subscription in the store separately.",
     "google": "Continue with Google",
     "apple": "Continue with Apple",
     "pro": "Pro",

@@ -81,6 +81,19 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 	return i, err
 }
 
+const deleteUser = `-- name: DeleteUser :execrows
+DELETE FROM users WHERE id = $1
+`
+
+// Account deletion requested by the user (store policy / UU PDP). Cascades to all user data.
+func (q *Queries) DeleteUser(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUser, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getActiveSessionByHash = `-- name: GetActiveSessionByHash :one
 SELECT id, user_id, refresh_token_hash, device_id, expires_at, revoked_at, created_at FROM sessions
 WHERE refresh_token_hash = $1 AND revoked_at IS NULL AND expires_at > now()

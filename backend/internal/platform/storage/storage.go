@@ -31,6 +31,8 @@ type Store interface {
 	PresignGet(ctx context.Context, key string, ttl time.Duration) (Presigned, error)
 	// Stat returns the object size, or ErrNotFound.
 	Stat(ctx context.Context, key string) (int64, error)
+	// DeletePrefix removes every object whose key starts with prefix.
+	DeletePrefix(ctx context.Context, prefix string) error
 }
 
 // S3 implements Store with minio-go.
@@ -90,6 +92,17 @@ func (s *S3) Stat(ctx context.Context, key string) (int64, error) {
 	return info.Size, nil
 }
 
+// DeletePrefix removes all objects under prefix.
+func (s *S3) DeletePrefix(ctx context.Context, prefix string) error {
+	objects := s.client.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{Prefix: prefix, Recursive: true})
+	for e := range s.client.RemoveObjects(ctx, s.bucket, objects, minio.RemoveObjectsOptions{}) {
+		if e.Err != nil {
+			return e.Err
+		}
+	}
+	return nil
+}
+
 // Memory is an in-process Store used in tests and in dev without S3.
 // Objects are "uploaded" by calling Put directly.
 type Memory struct {
@@ -121,6 +134,18 @@ func (m *Memory) PresignPut(_ context.Context, key, contentType string, ttl time
 // PresignGet implements Store.
 func (m *Memory) PresignGet(_ context.Context, key string, ttl time.Duration) (Presigned, error) {
 	return Presigned{URL: m.BaseURL + "/" + url.PathEscape(key) + "?sig=test", Method: http.MethodGet, ExpiresAt: time.Now().Add(ttl)}, nil
+}
+
+// DeletePrefix implements Store.
+func (m *Memory) DeletePrefix(_ context.Context, prefix string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for k := range m.objects {
+		if len(k) >= len(prefix) && k[:len(prefix)] == prefix {
+			delete(m.objects, k)
+		}
+	}
+	return nil
 }
 
 // Stat implements Store.

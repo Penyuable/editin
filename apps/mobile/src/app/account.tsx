@@ -4,8 +4,8 @@ import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Platform, Text, TextInput, View } from 'react-native';
-import { AuthError, login, loginWithApple, loginWithGoogle, logout, register, useSession } from '../lib/auth';
+import { Alert, Platform, Text, TextInput, View } from 'react-native';
+import { AuthError, deleteAccount, login, loginWithApple, loginWithGoogle, logout, register, useSession } from '../lib/auth';
 import { config } from '../lib/config';
 import { kvGet, kvSet } from '../lib/storage/db';
 import { Button, Row } from '../ui/controls';
@@ -71,6 +71,18 @@ export default function Account() {
         <Text style={{ color: colors.textDim }}>{me.pro ? t('account.pro') : t('account.free')}</Text>
         {!me.pro && <Button label={t('account.upgrade')} kind="primary" onPress={() => router.push('/paywall')} />}
         <Button label={t('account.logout')} onPress={() => void logout()} />
+        <Button
+          label={t('account.deleteAccount')}
+          kind="danger"
+          onPress={() =>
+            Alert.alert(t('account.deleteAccount'), t('account.deleteConfirm'), [
+              { text: t('common.cancel'), style: 'cancel' },
+              { text: t('common.delete'), style: 'destructive', onPress: () => void attempt(deleteAccount) },
+            ])
+          }
+          testID="delete-account"
+        />
+        {error && <Text style={{ color: colors.danger }}>{error}</Text>}
       </View>
     );
   }

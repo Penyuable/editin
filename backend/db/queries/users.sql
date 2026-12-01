@@ -30,5 +30,9 @@ UPDATE sessions SET revoked_at = now() WHERE refresh_token_hash = $1 AND revoked
 -- name: RevokeAllUserSessions :exec
 UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL;
 
+-- name: DeleteUser :execrows
+-- Account deletion requested by the user (store policy / UU PDP). Cascades to all user data.
+DELETE FROM users WHERE id = $1;
+
 -- name: GetSessionByHashAnyState :one
 SELECT * FROM sessions WHERE refresh_token_hash = $1;

@@ -91,7 +91,7 @@ func newEnv(t *testing.T, authLimit int) *env {
 
 	h := httpapi.NewRouter(httpapi.Deps{
 		Auth: authSvc, Projects: project.NewHandler(pool), Assets: asset.NewHandler(pool, store, 15*time.Minute),
-		Billing: billing.NewHandler(billSvc), Queries: dbq.New(pool),
+		Billing: billing.NewHandler(billSvc), Queries: dbq.New(pool), Store: store,
 		AuthLimiter: ratelimit.NewMemory(authLimit, time.Minute),
 	})
 	srv := httptest.NewServer(h)
@@ -207,6 +207,36 @@ func TestAuthEmailFlow(t *testing.T) {
 	if err := e.pool.QueryRow(context.Background(), "SELECT count(*) FROM sessions WHERE refresh_token_hash = $1", []byte(rt)).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("raw refresh token found in DB (n=%d err=%v)", n, err)
 	}
+}
+
+func TestDeleteAccount(t *testing.T) {
+	e := newEnv(t, 1000)
+	tok, refresh, uid := e.register("gone@example.com")
+	other, _, otherUID := e.register("stays@example.com")
+	id := "prj_DELETEME00001"
+	e.expect(e.do("PUT", "/v1/projects/"+id, tok, projectDoc(id, "x"), "If-Match", "0"), 201)
+	e.store.Put("users/"+uid+"/media/abc", 10)
+	e.store.Put("users/"+otherUID+"/media/abc", 10)
+
+	e.expect(e.do("DELETE", "/v1/me", tok, map[string]any{"confirm": "yes"}), 400)
+	e.expect(e.do("DELETE", "/v1/me", tok, map[string]any{"confirm": "DELETE"}), 204)
+
+	// Everything of the deleted user is gone; the other user is untouched.
+	e.expect(e.do("POST", "/v1/auth/refresh", "", map[string]any{"refreshToken": refresh}), 401)
+	e.expect(e.do("GET", "/v1/me", tok, nil), 401)
+	var n int
+	_ = e.pool.QueryRow(context.Background(), "SELECT count(*) FROM projects WHERE id = $1", id).Scan(&n)
+	if n != 0 {
+		t.Fatal("projects not deleted")
+	}
+	if _, err := e.store.Stat(context.Background(), "users/"+uid+"/media/abc"); err == nil {
+		t.Fatal("storage objects not deleted")
+	}
+	if _, err := e.store.Stat(context.Background(), "users/"+otherUID+"/media/abc"); err != nil {
+		t.Fatal("other user's objects must stay")
+	}
+	e.expect(e.do("GET", "/v1/me", other, nil), 200)
+	e.expect(e.do("POST", "/v1/auth/register", "", map[string]any{"email": "gone@example.com", "password": "password123"}), 201)
 }
 
 func TestOAuth(t *testing.T) {

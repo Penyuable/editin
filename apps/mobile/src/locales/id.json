@@ -100,6 +100,8 @@
     "login": "Masuk",
     "register": "Buat akun",
     "logout": "Keluar",
+    "deleteAccount": "Hapus akun",
+    "deleteConfirm": "Ini menghapus permanen akun, project yang tersinkron, LUT, preset, dan cadangan cloud. Media di perangkat ini tetap ada. Batalkan langganan di store secara terpisah.",
     "google": "Lanjut dengan Google",
     "apple": "Lanjut dengan Apple",
     "pro": "Pro",

@@ -18,6 +18,7 @@ import (
 	"klipr/backend/internal/db/dbq"
 	"klipr/backend/internal/httpx"
 	"klipr/backend/internal/platform/ratelimit"
+	"klipr/backend/internal/platform/storage"
 	"klipr/backend/internal/project"
 )
 
@@ -28,6 +29,7 @@ type Deps struct {
 	Assets         *asset.Handler
 	Billing        *billing.Handler
 	Queries        *dbq.Queries
+	Store          storage.Store
 	AuthLimiter    ratelimit.Limiter
 	ClientIPHeader string // e.g. "Fly-Client-IP" / "CF-Connecting-IP" when behind a trusted proxy
 	// Wrap optionally wraps the whole handler (Sentry).
@@ -66,6 +68,7 @@ func NewRouter(d Deps) http.Handler {
 		r.Group(func(r chi.Router) {
 			r.Use(auth.RequireAuth(d.Auth.Tokens()))
 			r.Get("/me", authH.Me)
+			r.Delete("/me", deleteAccount(d))
 
 			r.Get("/projects", d.Projects.List)
 			r.Get("/projects/{id}", d.Projects.Get)
@@ -91,6 +94,36 @@ func NewRouter(d Deps) http.Handler {
 		h = d.Wrap(h)
 	}
 	return h
+}
+
+// deleteAccount handles DELETE /v1/me: removes the user (DB cascades to all their rows) and their
+// storage objects. Requires {"confirm":"DELETE"} to avoid accidental calls.
+func deleteAccount(d Deps) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		uid, _ := httpx.UserID(r.Context())
+		var req struct {
+			Confirm string `json:"confirm"`
+		}
+		if !httpx.Decode(w, r, &req) {
+			return
+		}
+		if req.Confirm != "DELETE" {
+			httpx.Error(w, http.StatusBadRequest, "confirmation_required", `send {"confirm":"DELETE"}`)
+			return
+		}
+		// Storage first: if it fails the account still exists and the user can retry.
+		if d.Store != nil {
+			if err := d.Store.DeletePrefix(r.Context(), "users/"+uid.String()+"/"); err != nil {
+				httpx.Internal(w, r, err)
+				return
+			}
+		}
+		if _, err := d.Queries.DeleteUser(r.Context(), uid); err != nil {
+			httpx.Internal(w, r, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
 }
 
 // accessLog logs method, route pattern, status and latency only — never query strings,
