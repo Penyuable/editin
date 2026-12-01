@@ -1,0 +1,127 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  js:
+    name: JS/TS lint, typecheck, tests, generated files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Generated code is up to date (shaders, vectors, API client — WARN-14/15)
+        run: |
+          npm run gen --workspace @klipr/shaders
+          npm run gen:vectors --workspace @klipr/project-model
+          npm run gen --workspace @klipr/api-client
+          git diff --exit-code
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run lint --workspace @klipr/mobile
+
+  shaders:
+    name: Compile generated GLSL (glslang)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y glslang-tools
+      - name: Validate GLSL ES 3.00
+        working-directory: packages/shaders/generated/glsl
+        run: |
+          glslangValidator -S vert kl.vert
+          for f in *.frag; do glslangValidator -S frag "$f" || exit 1; done
+
+  metal:
+    name: Compile generated Metal
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcrun -sdk iphoneos metal -c packages/shaders/generated/metal/klipr.metal -o /tmp/klipr.air
+
+  backend:
+    name: Go vet, lint, tests (testcontainers)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.27', cache-dependency-path: backend/go.sum }
+      - name: sqlc output is up to date
+        run: |
+          go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate
+          git diff --exit-code
+      - run: go vet ./...
+      - uses: golangci/golangci-lint-action@v8
+        with: { version: v2.15.0, working-directory: backend }
+      - run: go test -race -count=1 ./...
+
+  docker:
+    name: Backend Docker image
+    runs-on: ubuntu-latest
+    needs: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: backend
+          push: false
+          tags: klipr-api:${{ github.sha }}
+          build-args: RELEASE=${{ github.sha }}
+
+  android:
+    name: Android debug build + engine unit tests + ktlint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - name: ktlint
+        run: |
+          curl -sSLO https://github.com/pinterest/ktlint/releases/download/1.7.1/ktlint && chmod +x ktlint
+          ./ktlint "packages/engine-android/android/src/**/*.kt" "!**/GeneratedShaders.kt"
+      - run: npx expo prebuild --platform android --no-install
+        working-directory: apps/mobile
+      - run: ./gradlew :klipr-engine-android:testDebugUnitTest :app:assembleDebug -PreactNativeArchitectures=x86_64 --no-daemon
+        working-directory: apps/mobile/android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+
+  ios:
+    name: iOS build + engine tests + SwiftLint
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: brew install swiftlint && swiftlint lint --strict packages/engine-ios/ios
+      - run: npx expo prebuild --platform ios
+        working-directory: apps/mobile
+      - name: Build for simulator
+        working-directory: apps/mobile/ios
+        run: |
+          xcodebuild -workspace Klipr.xcworkspace -scheme Klipr -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' build | xcpretty && exit ${PIPESTATUS[0]}
+      - name: Engine unit + golden tests (Metal on simulator)
+        working-directory: apps/mobile/ios
+        run: |
+          xcodebuild test -workspace Klipr.xcworkspace -scheme VideoEngine-Unit-Tests \
+            -destination 'platform=iOS Simulator,name=iPhone 16' | xcpretty && exit ${PIPESTATUS[0]}
