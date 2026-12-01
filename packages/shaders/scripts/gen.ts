@@ -95,10 +95,21 @@ const transitionNames = [
   'crossfade', 'fadeBlack', 'fadeWhite', 'slideLeft', 'slideRight', 'slideUp', 'slideDown', 'zoomIn', 'zoomOut',
   'wipeLeft', 'wipeRight', 'wipeUp', 'wipeDown', 'circleOpen', 'glitch',
 ];
+// Transitions run per clip: tro_* on the outgoing clip, tri_* on the incoming clip (drawn over).
+// u0 = (progress, canvas aspect, 0, 0)
 for (const tr of transitionNames) {
-  if (!ksl.includes(`kl_tr_${tr}(`)) throw new Error(`missing transition kl_tr_${tr}`);
-  programs.push({ name: `tr_${tr}`, textures: [{ name: 'a', kind: '2d' }, { name: 'b', kind: '2d' }], uniforms: 1, body: `KL_OUT(kl_tr_${tr}(a, b, uv, U(0).x, U(0).y));` });
+  for (const role of ['tro', 'tri'] as const) {
+    if (!ksl.includes(`kl_${role}_${tr}(`)) throw new Error(`missing transition kl_${role}_${tr}`);
+    programs.push({ name: `${role}_${tr}`, textures: [{ name: 'src', kind: '2d' }], uniforms: 1, body: `KL_OUT(kl_${role}_${tr}(src, uv, U(0).x, U(0).y));` });
+  }
 }
+// Straight-alpha output for compositors that blend with SRC_ALPHA (Media3 DefaultVideoCompositor).
+programs.push({
+  name: 'blit_unpremul',
+  textures: [{ name: 'src', kind: '2d' }],
+  uniforms: 1,
+  body: `vec4 c = SAMPLE(src, uv) * U(0).x; KL_OUT(c.a > 0.0 ? vec4(c.rgb / c.a, c.a) : vec4(0.0));`,
+});
 for (const fx of effectNames) if (!ksl.includes(`kl_fx_${fx}(`)) throw new Error(`missing effect kl_fx_${fx}`);
 
 // ---------- GLSL ----------

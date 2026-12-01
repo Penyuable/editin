@@ -1,4 +1,4 @@
-import { defaultGrade, type Grade } from '@klipr/project-model';
+﻿import { defaultGrade, type Grade } from '@klipr/project-model';
 import { band, gradePixel, hsl2rgb, prepareGrade, rgb2hsl, toGamma, toLinear } from '../src/reference/grade';
 import { makeLut, parseCube, formatCube, sampleLut, CubeParseError } from '../src/lut';
 import { compareImages, decodePng, encodePng } from '../src/png';
@@ -94,6 +94,7 @@ describe('generated shaders', () => {
   it('cover every effect and transition', () => {
     const table = JSON.parse(readFileSync(join(__dirname, '..', 'generated', 'programs.json'), 'utf8'));
     expect(table.programs.filter((p: { name: string }) => p.name.startsWith('fx_'))).toHaveLength(20);
-    expect(table.programs.filter((p: { name: string }) => p.name.startsWith('tr_'))).toHaveLength(15);
+    expect(table.programs.filter((p: { name: string }) => p.name.startsWith('tro_'))).toHaveLength(15);
+    expect(table.programs.filter((p: { name: string }) => p.name.startsWith('tri_'))).toHaveLength(15);
   });
 });

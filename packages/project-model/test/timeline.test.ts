@@ -145,6 +145,25 @@ describe('transitions', () => {
   });
 });
 
+describe('transition window (handles)', () => {
+  it('centers on the cut when both clips have handles, shifts or shortens otherwise', () => {
+    const { p: p0, r: [a] } = run(project(), (d) => tl.insertVideoClips(d, 'trk_v1', ['med_a', 'med_b'], 0));
+    // a uses all 10s of med_a (no tail handle); b starts at source 0 (no head handle) -> hard cut.
+    const { p } = run(p0, (d) => tl.setTransition(d, a!, { type: 'crossfade', duration: 1 }));
+    const track = tl.findClip(p, a!).track;
+    expect(tl.transitionWindow(p, track, tl.findClip(p, a!).clip)).toEqual({ cut: 10, before: 0, after: 0 });
+    // Give a a 2s tail handle: window moves entirely after the cut.
+    const { p: p2 } = run(p, (d) => tl.trimEnd(d, a!, 8));
+    const { p: p3 } = run(p2, (d) => {
+      const b = d.tracks[0]!.clips[1]!;
+      tl.moveClip(d, b.id, 'trk_v1', 8);
+      tl.setTransition(d, a!, { type: 'crossfade', duration: 1 });
+    });
+    const w = tl.transitionWindow(p3, p3.tracks[0]!, tl.findClip(p3, a!).clip)!;
+    expect([w.cut, w.before, w.after]).toEqual([8, 0, 1]);
+  });
+});
+
 describe('keyframes', () => {
   it('adds, edits, eases and removes keyframes', () => {
     const { p: p0, r: [a] } = run(project(), (d) => tl.insertVideoClips(d, 'trk_v1', ['med_a'], 0));

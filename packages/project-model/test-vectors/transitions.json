@@ -1,0 +1,85 @@
+{
+ "tolerance": 1e-12,
+ "cases": [
+  {
+   "requested": 1,
+   "tail": 1000000000,
+   "head": 1000000000,
+   "cut": 5,
+   "before": 0.5,
+   "after": 0.5
+  },
+  {
+   "requested": 1,
+   "tail": 2,
+   "head": 2,
+   "cut": 5,
+   "before": 0.5,
+   "after": 0.5
+  },
+  {
+   "requested": 1,
+   "tail": 0,
+   "head": 2,
+   "cut": 5,
+   "before": 1,
+   "after": 0
+  },
+  {
+   "requested": 1,
+   "tail": 2,
+   "head": 0,
+   "cut": 5,
+   "before": 0,
+   "after": 1
+  },
+  {
+   "requested": 1,
+   "tail": 0.2,
+   "head": 2,
+   "cut": 5,
+   "before": 0.8,
+   "after": 0.19999999999999996
+  },
+  {
+   "requested": 1,
+   "tail": 2,
+   "head": 0.2,
+   "cut": 5,
+   "before": 0.2,
+   "after": 0.8
+  },
+  {
+   "requested": 1,
+   "tail": 0.2,
+   "head": 0.3,
+   "cut": 5,
+   "before": 0.3,
+   "after": 0.2
+  },
+  {
+   "requested": 1,
+   "tail": 0,
+   "head": 0,
+   "cut": 5,
+   "before": 0,
+   "after": 0
+  },
+  {
+   "requested": 0.5,
+   "tail": 0.25,
+   "head": 0.25,
+   "cut": 3,
+   "before": 0.25,
+   "after": 0.25
+  },
+  {
+   "requested": 2,
+   "tail": 0.5,
+   "head": 1000000000,
+   "cut": 10,
+   "before": 1.5,
+   "after": 0.5
+  }
+ ]
+}

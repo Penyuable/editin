@@ -7,5 +7,6 @@ export * from './factories';
 export * from './migrations';
 export * from './history';
 export * as timeline from './timeline';
-export { TimelineError, quantize, snapTime, findClip, nextAdjacent, frameDuration } from './timeline';
+export { TimelineError, quantize, snapTime, findClip, nextAdjacent, frameDuration, transitionWindow } from './timeline';
 export type { ParamPath } from './timeline';
+export * from './transition-window';

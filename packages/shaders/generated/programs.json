@@ -204,136 +204,249 @@
       "glslOnly": false
     },
     {
-      "name": "tr_crossfade",
+      "name": "tro_crossfade",
       "textures": [
-        "a",
-        "b"
+        "src"
       ],
       "uniforms": 1,
       "glslOnly": false
     },
     {
-      "name": "tr_fadeBlack",
+      "name": "tri_crossfade",
       "textures": [
-        "a",
-        "b"
+        "src"
       ],
       "uniforms": 1,
       "glslOnly": false
     },
     {
-      "name": "tr_fadeWhite",
+      "name": "tro_fadeBlack",
       "textures": [
-        "a",
-        "b"
+        "src"
       ],
       "uniforms": 1,
       "glslOnly": false
     },
     {
-      "name": "tr_slideLeft",
+      "name": "tri_fadeBlack",
       "textures": [
-        "a",
-        "b"
+        "src"
       ],
       "uniforms": 1,
       "glslOnly": false
     },
     {
-      "name": "tr_slideRight",
+      "name": "tro_fadeWhite",
       "textures": [
-        "a",
-        "b"
+        "src"
       ],
       "uniforms": 1,
       "glslOnly": false
     },
     {
-      "name": "tr_slideUp",
+      "name": "tri_fadeWhite",
       "textures": [
-        "a",
-        "b"
+        "src"
       ],
       "uniforms": 1,
       "glslOnly": false
     },
     {
-      "name": "tr_slideDown",
+      "name": "tro_slideLeft",
       "textures": [
-        "a",
-        "b"
+        "src"
       ],
       "uniforms": 1,
       "glslOnly": false
     },
     {
-      "name": "tr_zoomIn",
+      "name": "tri_slideLeft",
       "textures": [
-        "a",
-        "b"
+        "src"
       ],
       "uniforms": 1,
       "glslOnly": false
     },
     {
-      "name": "tr_zoomOut",
+      "name": "tro_slideRight",
       "textures": [
-        "a",
-        "b"
+        "src"
       ],
       "uniforms": 1,
       "glslOnly": false
     },
     {
-      "name": "tr_wipeLeft",
+      "name": "tri_slideRight",
       "textures": [
-        "a",
-        "b"
+        "src"
       ],
       "uniforms": 1,
       "glslOnly": false
     },
     {
-      "name": "tr_wipeRight",
+      "name": "tro_slideUp",
       "textures": [
-        "a",
-        "b"
+        "src"
       ],
       "uniforms": 1,
       "glslOnly": false
     },
     {
-      "name": "tr_wipeUp",
+      "name": "tri_slideUp",
       "textures": [
-        "a",
-        "b"
+        "src"
       ],
       "uniforms": 1,
       "glslOnly": false
     },
     {
-      "name": "tr_wipeDown",
+      "name": "tro_slideDown",
       "textures": [
-        "a",
-        "b"
+        "src"
       ],
       "uniforms": 1,
       "glslOnly": false
     },
     {
-      "name": "tr_circleOpen",
+      "name": "tri_slideDown",
       "textures": [
-        "a",
-        "b"
+        "src"
       ],
       "uniforms": 1,
       "glslOnly": false
     },
     {
-      "name": "tr_glitch",
+      "name": "tro_zoomIn",
       "textures": [
-        "a",
-        "b"
+        "src"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tri_zoomIn",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tro_zoomOut",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tri_zoomOut",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tro_wipeLeft",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tri_wipeLeft",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tro_wipeRight",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tri_wipeRight",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tro_wipeUp",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tri_wipeUp",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tro_wipeDown",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tri_wipeDown",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tro_circleOpen",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tri_circleOpen",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tro_glitch",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "tri_glitch",
+      "textures": [
+        "src"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "blit_unpremul",
+      "textures": [
+        "src"
       ],
       "uniforms": 1,
       "glslOnly": false

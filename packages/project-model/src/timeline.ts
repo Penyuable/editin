@@ -6,6 +6,7 @@
 import { newEffect, newAudioClip, newTextClip, newVideoClip, defaultGrade } from './factories';
 import { current, isDraft } from 'immer';
 import { newId } from './ids';
+import { transitionWindowFor, type TransitionWindow } from './transition-window';
 import { sample } from './interpolate';
 import {
   LIMITS,
@@ -302,6 +303,18 @@ export function setTransition(p: Project, clipId: string, transition: Transition
   }
   const max = Math.min(clipDuration(clip), clipDuration(next));
   clip.transitionOut = { type: transition.type, duration: Math.min(transition.duration, max) };
+}
+
+/** Transition window for a clip's transitionOut, or null when it has none / no adjacent clip. */
+export function transitionWindow(p: Project, track: Track, clip: Clip): TransitionWindow | null {
+  if (clip.kind !== 'video' || !clip.transitionOut) return null;
+  const next = nextAdjacent(p, track, clip);
+  if (!next || next.kind !== 'video') return null;
+  const ma = findMedia(p, clip.mediaId);
+  const mb = findMedia(p, next.mediaId);
+  const tail = ma.kind === 'image' ? Number.POSITIVE_INFINITY : Math.max(0, (ma.duration - clip.out) / clip.speed);
+  const head = mb.kind === 'image' ? Number.POSITIVE_INFINITY : Math.max(0, next.in / next.speed);
+  return transitionWindowFor(clip.transitionOut.duration, clipEnd(clip), tail, head);
 }
 
 function clampTransition(p: Project, track: Track, clip: Clip): void {

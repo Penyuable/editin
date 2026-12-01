@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { sample, applyEase } from '../src/interpolate.ts';
 import { evalCurve } from '../src/curves.ts';
 import type { Animatable, Curve, Ease } from '../src/schema.ts';
+import { transitionWindowFor } from '../src/transition-window.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, '..', 'test-vectors');
@@ -43,4 +44,10 @@ const xs = Array.from({ length: 33 }, (_, i) => i / 32).concat([0.0001, 0.4999, 
 const curveCases = curves.map(({ name, points }) => ({ name, points, samples: xs.map((x) => ({ x, y: evalCurve(points, x) })) }));
 writeFileSync(join(out, 'curves.json'), JSON.stringify({ tolerance: 1e-9, curves: curveCases }, null, 1) + '\n');
 
-console.log('wrote', join(out, 'keyframes.json'), 'and curves.json');
+const inf = 1e9; // JSON has no Infinity; native tests treat >= 1e9 as unlimited
+const windowCases = [
+  [1, 5, inf, inf], [1, 5, 2, 2], [1, 5, 0, 2], [1, 5, 2, 0], [1, 5, 0.2, 2], [1, 5, 2, 0.2], [1, 5, 0.2, 0.3], [1, 5, 0, 0], [0.5, 3, 0.25, 0.25], [2, 10, 0.5, inf],
+].map(([d, cut, tail, head]) => ({ requested: d!, tail: tail!, head: head!, ...transitionWindowFor(d!, cut!, tail!, head!) }));
+writeFileSync(join(out, 'transitions.json'), JSON.stringify({ tolerance: 1e-12, cases: windowCases }, null, 1) + '\n');
+
+console.log('wrote', join(out, 'keyframes.json'), 'curves.json and transitions.json');
