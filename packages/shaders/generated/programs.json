@@ -444,6 +444,282 @@
       "glslOnly": false
     },
     {
+      "name": "trot_crossfade",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trib_crossfade",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trot_fadeBlack",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trib_fadeBlack",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trot_fadeWhite",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trib_fadeWhite",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trot_slideLeft",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trib_slideLeft",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trot_slideRight",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trib_slideRight",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trot_slideUp",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trib_slideUp",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trot_slideDown",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trib_slideDown",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trot_zoomIn",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trib_zoomIn",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trot_zoomOut",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trib_zoomOut",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trot_wipeLeft",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trib_wipeLeft",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trot_wipeRight",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trib_wipeRight",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trot_wipeUp",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trib_wipeUp",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trot_wipeDown",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trib_wipeDown",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trot_circleOpen",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trib_circleOpen",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trot_glitch",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "trib_glitch",
+      "textures": [
+        "src",
+        "white"
+      ],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
+      "name": "solid",
+      "textures": [],
+      "uniforms": 1,
+      "glslOnly": false
+    },
+    {
       "name": "blit_unpremul",
       "textures": [
         "src"

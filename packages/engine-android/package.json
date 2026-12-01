@@ -1,0 +1,10 @@
+{
+  "name": "@klipr/engine-android",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Android implementation of the VideoEngine native module (Media3 + GLES 3 KSL shaders)",
+  "main": "index.js",
+  "peerDependencies": {
+    "expo": "*"
+  }
+}

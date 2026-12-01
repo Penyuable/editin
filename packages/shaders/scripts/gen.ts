@@ -103,6 +103,28 @@ for (const tr of transitionNames) {
     programs.push({ name: `${role}_${tr}`, textures: [{ name: 'src', kind: '2d' }], uniforms: 1, body: `KL_OUT(kl_${role}_${tr}(src, uv, U(0).x, U(0).y));` });
   }
 }
+// A/B-roll z-order complement (see CompositionPlan.kt): when the OUTGOING clip is on the upper
+// roll and the INCOMING clip below it, over(top, bottom) must still equal over(tro, tri).
+// coverage = alpha of tri_* evaluated on an opaque 1x1 white texture (incoming assumed opaque).
+//   trot_* (outgoing, top):    tro * (1 - coverage)
+//   trib_* (incoming, bottom): tri / coverage with alpha 1 where coverage > 0
+for (const tr of transitionNames) {
+  programs.push({
+    name: `trot_${tr}`,
+    textures: [{ name: 'src', kind: '2d' }, { name: 'white', kind: '2d' }],
+    uniforms: 1,
+    body: `float cov = kl_tri_${tr}(white, uv, U(0).x, U(0).y).a; KL_OUT(kl_tro_${tr}(src, uv, U(0).x, U(0).y) * (1.0 - cov));`,
+  });
+  programs.push({
+    name: `trib_${tr}`,
+    textures: [{ name: 'src', kind: '2d' }, { name: 'white', kind: '2d' }],
+    uniforms: 1,
+    body: `float cov = kl_tri_${tr}(white, uv, U(0).x, U(0).y).a; vec4 i = kl_tri_${tr}(src, uv, U(0).x, U(0).y);
+  KL_OUT(cov > 0.0 ? vec4(i.rgb / cov, 1.0) : vec4(0.0));`,
+  });
+}
+// Solid color (background sequence / transparent fillers). u0 = premultiplied RGBA.
+programs.push({ name: 'solid', textures: [], uniforms: 1, body: `KL_OUT(U(0));` });
 // Straight-alpha output for compositors that blend with SRC_ALPHA (Media3 DefaultVideoCompositor).
 programs.push({
   name: 'blit_unpremul',
@@ -149,11 +171,13 @@ function msl(): string {
   const fns = programs
     .filter((p) => !p.glslOnly)
     .map((p) => {
-      const texParams = p.textures
-        .map((t, i) => `${t.kind === '3d' ? 'texture3d<float>' : 'texture2d<float>'} ${t.name} [[texture(${i})]]`)
-        .join(', ');
+      const params = [
+        'KlVertexOut in [[stage_in]]',
+        ...p.textures.map((t, i) => `${t.kind === '3d' ? 'texture3d<float>' : 'texture2d<float>'} ${t.name} [[texture(${i})]]`),
+        'constant float4* u [[buffer(0)]]',
+      ].join(', ');
       const body = p.body.replace(/KL_OUT\(([\s\S]*?)\);/g, 'return $1;').replace(/U\((\d+)\)/g, 'u[$1]');
-      return `fragment float4 kl_${p.name}_frag(KlVertexOut in [[stage_in]], ${texParams}, constant float4* u [[buffer(0)]]) {
+      return `fragment float4 kl_${p.name}_frag(${params}) {
   float2 uv = in.uv;
   ${body}
 }`;

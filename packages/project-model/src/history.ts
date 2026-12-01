@@ -34,12 +34,17 @@ export type Recipe<R> = (draft: Draft<Project>) => R;
  * Run a command. Throws whatever the recipe throws, leaving `doc` untouched.
  * Returns the new doc and the recipe's return value.
  */
-export function execute<R>(doc: EditorDoc, label: string, recipe: Recipe<R>, opts: { coalesceKey?: string } = {}): { doc: EditorDoc; result: R } {
+export function execute<R>(
+  doc: EditorDoc,
+  label: string,
+  recipe: Recipe<R>,
+  opts: { coalesceKey?: string } = {},
+): { doc: EditorDoc; result: R; patches: Patch[] } {
   let result!: R;
   const [project, patches, inverse] = produceWithPatches(doc.project, (d) => {
     result = recipe(d);
   });
-  if (patches.length === 0) return { doc, result };
+  if (patches.length === 0) return { doc, result, patches };
   const last = doc.past[doc.past.length - 1];
   let past: HistoryEntry[];
   if (opts.coalesceKey && last && last.coalesceKey === opts.coalesceKey && doc.future.length === 0) {
@@ -48,7 +53,17 @@ export function execute<R>(doc: EditorDoc, label: string, recipe: Recipe<R>, opt
     past = [...doc.past, { label, patches, inverse, coalesceKey: opts.coalesceKey }];
     if (past.length > HISTORY_LIMIT) past = past.slice(past.length - HISTORY_LIMIT);
   }
-  return { doc: { project, past, future: [] }, result };
+  return { doc: { project, past, future: [] }, result, patches };
+}
+
+/** Patches that undo() would apply (for incremental engine updates). */
+export function undoPatches(doc: EditorDoc): Patch[] {
+  return doc.past[doc.past.length - 1]?.inverse ?? [];
+}
+
+/** Patches that redo() would apply. */
+export function redoPatches(doc: EditorDoc): Patch[] {
+  return doc.future[0]?.patches ?? [];
 }
 
 /** Ends a coalescing gesture so the next command with the same key starts a new undo step. */

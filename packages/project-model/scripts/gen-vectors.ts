@@ -10,6 +10,7 @@ import { sample, applyEase } from '../src/interpolate.ts';
 import { evalCurve } from '../src/curves.ts';
 import type { Animatable, Curve, Ease } from '../src/schema.ts';
 import { transitionWindowFor } from '../src/transition-window.ts';
+import { textAnimState, type TextAnimType } from '../src/text-anim.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, '..', 'test-vectors');
@@ -50,4 +51,14 @@ const windowCases = [
 ].map(([d, cut, tail, head]) => ({ requested: d!, tail: tail!, head: head!, ...transitionWindowFor(d!, cut!, tail!, head!) }));
 writeFileSync(join(out, 'transitions.json'), JSON.stringify({ tolerance: 1e-12, cases: windowCases }, null, 1) + '\n');
 
-console.log('wrote', join(out, 'keyframes.json'), 'curves.json and transitions.json');
+const types: TextAnimType[] = ['none', 'fade', 'slideUp', 'slideDown', 'slideLeft', 'slideRight', 'zoom', 'typewriter'];
+const textCases = types.flatMap((tin) =>
+  types.map((tout) => {
+    const animIn = { type: tin, duration: 0.5 };
+    const animOut = { type: tout, duration: 0.4 };
+    return { animIn, animOut, duration: 2, samples: [0, 0.1, 0.25, 0.49, 0.5, 1, 1.6, 1.75, 1.99, 2].map((t) => ({ t, ...textAnimState(animIn, animOut, t, 2) })) };
+  }),
+);
+writeFileSync(join(out, 'text-anim.json'), JSON.stringify({ tolerance: 1e-12, cases: textCases }) + '\n');
+
+console.log('wrote', join(out, 'keyframes.json'), 'curves.json, transitions.json and text-anim.json');

@@ -1,0 +1,4 @@
+<resources>
+  <string name="klipr_export_channel">Export</string>
+  <string name="klipr_export_title">Exporting video…</string>
+</resources>

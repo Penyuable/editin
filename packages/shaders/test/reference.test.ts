@@ -1,4 +1,4 @@
-﻿import { defaultGrade, type Grade } from '@klipr/project-model';
+import { defaultGrade, type Grade } from '@klipr/project-model';
 import { band, gradePixel, hsl2rgb, prepareGrade, rgb2hsl, toGamma, toLinear } from '../src/reference/grade';
 import { makeLut, parseCube, formatCube, sampleLut, CubeParseError } from '../src/lut';
 import { compareImages, decodePng, encodePng } from '../src/png';

@@ -10,3 +10,4 @@ export * as timeline from './timeline';
 export { TimelineError, quantize, snapTime, findClip, nextAdjacent, frameDuration, transitionWindow } from './timeline';
 export type { ParamPath } from './timeline';
 export * from './transition-window';
+export * from './text-anim';
