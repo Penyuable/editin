@@ -1,0 +1,15 @@
+included:
+  - packages/engine-ios/ios
+excluded:
+  - packages/engine-ios/ios/Generated
+disabled_rules:
+  - identifier_name
+  - line_length
+  - function_body_length
+  - type_body_length
+  - file_length
+  - cyclomatic_complexity
+  - large_tuple
+  - force_cast
+opt_in_rules:
+  - empty_count

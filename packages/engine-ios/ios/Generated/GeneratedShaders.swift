@@ -721,6 +721,176 @@ fragment float4 kl_tri_glitch_frag(KlVertexOut in [[stage_in]], texture2d<float>
   return kl_tri_glitch(src, uv, u[0].x, u[0].y);
 }
 
+fragment float4 kl_trot_crossfade_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_crossfade(white, uv, u[0].x, u[0].y).a; return kl_tro_crossfade(src, uv, u[0].x, u[0].y) * (1.0 - cov);
+}
+
+fragment float4 kl_trib_crossfade_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_crossfade(white, uv, u[0].x, u[0].y).a; vec4 i = kl_tri_crossfade(src, uv, u[0].x, u[0].y);
+  return cov > 0.0 ? vec4(i.rgb / cov, 1.0) : vec4(0.0);
+}
+
+fragment float4 kl_trot_fadeBlack_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_fadeBlack(white, uv, u[0].x, u[0].y).a; return kl_tro_fadeBlack(src, uv, u[0].x, u[0].y) * (1.0 - cov);
+}
+
+fragment float4 kl_trib_fadeBlack_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_fadeBlack(white, uv, u[0].x, u[0].y).a; vec4 i = kl_tri_fadeBlack(src, uv, u[0].x, u[0].y);
+  return cov > 0.0 ? vec4(i.rgb / cov, 1.0) : vec4(0.0);
+}
+
+fragment float4 kl_trot_fadeWhite_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_fadeWhite(white, uv, u[0].x, u[0].y).a; return kl_tro_fadeWhite(src, uv, u[0].x, u[0].y) * (1.0 - cov);
+}
+
+fragment float4 kl_trib_fadeWhite_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_fadeWhite(white, uv, u[0].x, u[0].y).a; vec4 i = kl_tri_fadeWhite(src, uv, u[0].x, u[0].y);
+  return cov > 0.0 ? vec4(i.rgb / cov, 1.0) : vec4(0.0);
+}
+
+fragment float4 kl_trot_slideLeft_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_slideLeft(white, uv, u[0].x, u[0].y).a; return kl_tro_slideLeft(src, uv, u[0].x, u[0].y) * (1.0 - cov);
+}
+
+fragment float4 kl_trib_slideLeft_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_slideLeft(white, uv, u[0].x, u[0].y).a; vec4 i = kl_tri_slideLeft(src, uv, u[0].x, u[0].y);
+  return cov > 0.0 ? vec4(i.rgb / cov, 1.0) : vec4(0.0);
+}
+
+fragment float4 kl_trot_slideRight_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_slideRight(white, uv, u[0].x, u[0].y).a; return kl_tro_slideRight(src, uv, u[0].x, u[0].y) * (1.0 - cov);
+}
+
+fragment float4 kl_trib_slideRight_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_slideRight(white, uv, u[0].x, u[0].y).a; vec4 i = kl_tri_slideRight(src, uv, u[0].x, u[0].y);
+  return cov > 0.0 ? vec4(i.rgb / cov, 1.0) : vec4(0.0);
+}
+
+fragment float4 kl_trot_slideUp_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_slideUp(white, uv, u[0].x, u[0].y).a; return kl_tro_slideUp(src, uv, u[0].x, u[0].y) * (1.0 - cov);
+}
+
+fragment float4 kl_trib_slideUp_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_slideUp(white, uv, u[0].x, u[0].y).a; vec4 i = kl_tri_slideUp(src, uv, u[0].x, u[0].y);
+  return cov > 0.0 ? vec4(i.rgb / cov, 1.0) : vec4(0.0);
+}
+
+fragment float4 kl_trot_slideDown_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_slideDown(white, uv, u[0].x, u[0].y).a; return kl_tro_slideDown(src, uv, u[0].x, u[0].y) * (1.0 - cov);
+}
+
+fragment float4 kl_trib_slideDown_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_slideDown(white, uv, u[0].x, u[0].y).a; vec4 i = kl_tri_slideDown(src, uv, u[0].x, u[0].y);
+  return cov > 0.0 ? vec4(i.rgb / cov, 1.0) : vec4(0.0);
+}
+
+fragment float4 kl_trot_zoomIn_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_zoomIn(white, uv, u[0].x, u[0].y).a; return kl_tro_zoomIn(src, uv, u[0].x, u[0].y) * (1.0 - cov);
+}
+
+fragment float4 kl_trib_zoomIn_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_zoomIn(white, uv, u[0].x, u[0].y).a; vec4 i = kl_tri_zoomIn(src, uv, u[0].x, u[0].y);
+  return cov > 0.0 ? vec4(i.rgb / cov, 1.0) : vec4(0.0);
+}
+
+fragment float4 kl_trot_zoomOut_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_zoomOut(white, uv, u[0].x, u[0].y).a; return kl_tro_zoomOut(src, uv, u[0].x, u[0].y) * (1.0 - cov);
+}
+
+fragment float4 kl_trib_zoomOut_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_zoomOut(white, uv, u[0].x, u[0].y).a; vec4 i = kl_tri_zoomOut(src, uv, u[0].x, u[0].y);
+  return cov > 0.0 ? vec4(i.rgb / cov, 1.0) : vec4(0.0);
+}
+
+fragment float4 kl_trot_wipeLeft_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_wipeLeft(white, uv, u[0].x, u[0].y).a; return kl_tro_wipeLeft(src, uv, u[0].x, u[0].y) * (1.0 - cov);
+}
+
+fragment float4 kl_trib_wipeLeft_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_wipeLeft(white, uv, u[0].x, u[0].y).a; vec4 i = kl_tri_wipeLeft(src, uv, u[0].x, u[0].y);
+  return cov > 0.0 ? vec4(i.rgb / cov, 1.0) : vec4(0.0);
+}
+
+fragment float4 kl_trot_wipeRight_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_wipeRight(white, uv, u[0].x, u[0].y).a; return kl_tro_wipeRight(src, uv, u[0].x, u[0].y) * (1.0 - cov);
+}
+
+fragment float4 kl_trib_wipeRight_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_wipeRight(white, uv, u[0].x, u[0].y).a; vec4 i = kl_tri_wipeRight(src, uv, u[0].x, u[0].y);
+  return cov > 0.0 ? vec4(i.rgb / cov, 1.0) : vec4(0.0);
+}
+
+fragment float4 kl_trot_wipeUp_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_wipeUp(white, uv, u[0].x, u[0].y).a; return kl_tro_wipeUp(src, uv, u[0].x, u[0].y) * (1.0 - cov);
+}
+
+fragment float4 kl_trib_wipeUp_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_wipeUp(white, uv, u[0].x, u[0].y).a; vec4 i = kl_tri_wipeUp(src, uv, u[0].x, u[0].y);
+  return cov > 0.0 ? vec4(i.rgb / cov, 1.0) : vec4(0.0);
+}
+
+fragment float4 kl_trot_wipeDown_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_wipeDown(white, uv, u[0].x, u[0].y).a; return kl_tro_wipeDown(src, uv, u[0].x, u[0].y) * (1.0 - cov);
+}
+
+fragment float4 kl_trib_wipeDown_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_wipeDown(white, uv, u[0].x, u[0].y).a; vec4 i = kl_tri_wipeDown(src, uv, u[0].x, u[0].y);
+  return cov > 0.0 ? vec4(i.rgb / cov, 1.0) : vec4(0.0);
+}
+
+fragment float4 kl_trot_circleOpen_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_circleOpen(white, uv, u[0].x, u[0].y).a; return kl_tro_circleOpen(src, uv, u[0].x, u[0].y) * (1.0 - cov);
+}
+
+fragment float4 kl_trib_circleOpen_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_circleOpen(white, uv, u[0].x, u[0].y).a; vec4 i = kl_tri_circleOpen(src, uv, u[0].x, u[0].y);
+  return cov > 0.0 ? vec4(i.rgb / cov, 1.0) : vec4(0.0);
+}
+
+fragment float4 kl_trot_glitch_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_glitch(white, uv, u[0].x, u[0].y).a; return kl_tro_glitch(src, uv, u[0].x, u[0].y) * (1.0 - cov);
+}
+
+fragment float4 kl_trib_glitch_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> white [[texture(1)]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float cov = kl_tri_glitch(white, uv, u[0].x, u[0].y).a; vec4 i = kl_tri_glitch(src, uv, u[0].x, u[0].y);
+  return cov > 0.0 ? vec4(i.rgb / cov, 1.0) : vec4(0.0);
+}
+
+fragment float4 kl_solid_frag(KlVertexOut in [[stage_in]], constant float4* u [[buffer(0)]]) {
+  float2 uv = in.uv;
+  return u[0];
+}
+
 fragment float4 kl_blit_unpremul_frag(KlVertexOut in [[stage_in]], texture2d<float> src [[texture(0)]], constant float4* u [[buffer(0)]]) {
   float2 uv = in.uv;
   vec4 c = SAMPLE(src, uv) * u[0].x; return c.a > 0.0 ? vec4(c.rgb / c.a, c.a) : vec4(0.0);
@@ -784,6 +954,37 @@ fragment float4 kl_blit_unpremul_frag(KlVertexOut in [[stage_in]], texture2d<flo
         "tri_circleOpen": 1,
         "tro_glitch": 1,
         "tri_glitch": 1,
+        "trot_crossfade": 1,
+        "trib_crossfade": 1,
+        "trot_fadeBlack": 1,
+        "trib_fadeBlack": 1,
+        "trot_fadeWhite": 1,
+        "trib_fadeWhite": 1,
+        "trot_slideLeft": 1,
+        "trib_slideLeft": 1,
+        "trot_slideRight": 1,
+        "trib_slideRight": 1,
+        "trot_slideUp": 1,
+        "trib_slideUp": 1,
+        "trot_slideDown": 1,
+        "trib_slideDown": 1,
+        "trot_zoomIn": 1,
+        "trib_zoomIn": 1,
+        "trot_zoomOut": 1,
+        "trib_zoomOut": 1,
+        "trot_wipeLeft": 1,
+        "trib_wipeLeft": 1,
+        "trot_wipeRight": 1,
+        "trib_wipeRight": 1,
+        "trot_wipeUp": 1,
+        "trib_wipeUp": 1,
+        "trot_wipeDown": 1,
+        "trib_wipeDown": 1,
+        "trot_circleOpen": 1,
+        "trib_circleOpen": 1,
+        "trot_glitch": 1,
+        "trib_glitch": 1,
+        "solid": 1,
         "blit_unpremul": 1,
     ]
 
