@@ -1,0 +1,20 @@
+{
+  "name": "@klipr/engine-js",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TypeScript API of the native VideoEngine module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "expo": "*",
+    "immer": "*",
+    "react": "*",
+    "react-native": "*"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3"
+  }
+}
