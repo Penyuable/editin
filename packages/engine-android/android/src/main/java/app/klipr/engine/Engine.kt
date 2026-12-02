@@ -282,10 +282,21 @@ class Engine(private val context: Context, private val events: EngineEvents) {
     }
 
     fun attachSurface(s: Surface?, width: Int, height: Int) = main.post {
+        val previous = surface
         surface = s
         surfaceSize = Size(width, height)
         val pl = player ?: return@post
-        if (s == null) pl.clearVideoSurface() else pl.setVideoSurface(s, surfaceSize)
+        try {
+            // CompositionPlayer only accepts clearing the exact surface it was given; the no-arg
+            // clearVideoSurface() crashed the app whenever it went to the background (pickers).
+            if (s == null) {
+                if (previous != null) pl.clearVideoSurface(previous)
+            } else {
+                pl.setVideoSurface(s, surfaceSize)
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("KliprEngine", "surface change failed", e)
+        }
     }
 
     // ---------------- export ----------------
