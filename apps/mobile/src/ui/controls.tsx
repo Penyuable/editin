@@ -2,6 +2,7 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { Icon, type IconName } from './Icon';
 import { colors, font, space, TOUCH } from './theme';
 
 export function Button(props: { label: string; onPress: () => void; kind?: 'primary' | 'ghost' | 'danger'; disabled?: boolean; style?: StyleProp<ViewStyle>; testID?: string }) {
@@ -28,7 +29,19 @@ export function Button(props: { label: string; onPress: () => void; kind?: 'prim
   );
 }
 
-export function IconButton(props: { label: string; glyph: string; onPress: () => void; disabled?: boolean; active?: boolean; testID?: string }) {
+export function IconButton(props: {
+  label: string;
+  /** Vector icon; takes precedence over `glyph`. */
+  icon?: IconName;
+  glyph?: string;
+  /** Highlighted (accent) button for the primary actions, e.g. adding media. */
+  primary?: boolean;
+  onPress: () => void;
+  disabled?: boolean;
+  active?: boolean;
+  testID?: string;
+}) {
+  const fg = props.primary ? colors.accentText : colors.text;
   return (
     <Pressable
       testID={props.testID}
@@ -37,10 +50,15 @@ export function IconButton(props: { label: string; glyph: string; onPress: () =>
       disabled={props.disabled}
       onPress={props.onPress}
       hitSlop={6}
-      style={({ pressed }) => [styles.icon, props.active && { backgroundColor: colors.surface2 }, (pressed || props.disabled) && { opacity: 0.4 }]}
+      style={({ pressed }) => [
+        styles.icon,
+        props.active && { backgroundColor: colors.surface2 },
+        props.primary && { backgroundColor: colors.accent },
+        (pressed || props.disabled) && { opacity: 0.4 },
+      ]}
     >
-      <Text style={styles.iconGlyph}>{props.glyph}</Text>
-      <Text style={styles.iconLabel} numberOfLines={1}>{props.label}</Text>
+      {props.icon ? <Icon name={props.icon} size={20} color={fg} /> : <Text style={[styles.iconGlyph, { color: fg }]}>{props.glyph}</Text>}
+      <Text style={[styles.iconLabel, props.primary && { color: colors.accentText, fontWeight: '700' }]} numberOfLines={1}>{props.label}</Text>
     </Pressable>
   );
 }

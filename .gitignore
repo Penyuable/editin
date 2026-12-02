@@ -13,3 +13,6 @@ build/
 local.properties
 backend/bin/
 *.tsbuildinfo
+
+# Local release symbols (R8 mapping per APK) for retracing crash reports
+.release/

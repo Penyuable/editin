@@ -1,6 +1,13 @@
 {
   "app": { "name": "Klipr" },
   "common": { "cancel": "Cancel", "ok": "OK", "save": "Save", "delete": "Delete", "done": "Done", "retry": "Retry", "close": "Close", "apply": "Apply", "reset": "Reset", "on": "On", "off": "Off" },
+  "crash": {
+    "title": "Klipr closed unexpectedly last time",
+    "body": "Copy this report and send it to the developer so the problem can be fixed. It stays on this device unless you share it.",
+    "copy": "Copy report",
+    "screenTitle": "Something went wrong",
+    "screenBody": "This screen hit an error. Your project is saved."
+  },
   "projects": {
     "title": "Projects",
     "new": "New project",
@@ -44,6 +51,12 @@
     "emptyProject": "Add a video or photo before exporting.",
     "addText": "Add text",
     "addMusic": "Add music",
+    "addVideo": "Add video",
+    "addAudio": "Add audio",
+    "emptyHint": "Pick videos or photos from your gallery",
+    "trackAddVideo": "Add video to this track",
+    "trackAddAudio": "Add audio to this track",
+    "trackAddText": "Add text to this track",
     "recordVoiceOver": "Record voice-over",
     "stopRecording": "Stop",
     "transitionShortened": "Shortened: not enough extra footage around the cut",

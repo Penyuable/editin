@@ -281,11 +281,23 @@ class Engine(private val context: Context, private val events: EngineEvents) {
         player?.let { if (!it.isPlaying) it.seekTo(it.currentPosition) }
     }
 
-    fun attachSurface(s: Surface?, width: Int, height: Int) = main.post {
+    /**
+     * Called on the main thread by SurfaceHolder callbacks. Runs synchronously there: after
+     * surfaceDestroyed() returns the surface is dead, so the player must let go of it before.
+     */
+    fun attachSurface(s: Surface?, width: Int, height: Int) {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            applySurface(s, width, height)
+        } else {
+            main.post { applySurface(s, width, height) }
+        }
+    }
+
+    private fun applySurface(s: Surface?, width: Int, height: Int) {
         val previous = surface
         surface = s
         surfaceSize = Size(width, height)
-        val pl = player ?: return@post
+        val pl = player ?: return
         try {
             // CompositionPlayer only accepts clearing the exact surface it was given; the no-arg
             // clearVideoSurface() crashed the app whenever it went to the background (pickers).
@@ -293,6 +305,8 @@ class Engine(private val context: Context, private val events: EngineEvents) {
                 if (previous != null) pl.clearVideoSurface(previous)
             } else {
                 pl.setVideoSurface(s, surfaceSize)
+                // A new surface (e.g. back from a picker) starts black; redraw the paused frame.
+                if (!pl.isPlaying) pl.seekTo(pl.currentPosition)
             }
         } catch (e: Exception) {
             android.util.Log.w("KliprEngine", "surface change failed", e)
@@ -466,9 +480,17 @@ class Engine(private val context: Context, private val events: EngineEvents) {
     fun release() = main.post {
         main.removeCallbacks(timeTicker)
         main.removeCallbacks(rebuildNow)
-        transformer?.cancel()
+        try {
+            transformer?.cancel()
+        } catch (e: Exception) {
+            android.util.Log.w("KliprEngine", "transformer cancel failed", e)
+        }
         transformer = null
-        player?.release()
+        try {
+            player?.release()
+        } catch (e: Exception) {
+            android.util.Log.w("KliprEngine", "player release failed", e)
+        }
         player = null
         if (Build.VERSION.SDK_INT >= 29) {
             (context.getSystemService(Context.POWER_SERVICE) as PowerManager).removeThermalStatusListener(thermalListener)

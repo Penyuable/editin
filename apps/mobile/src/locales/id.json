@@ -1,6 +1,13 @@
 {
   "app": { "name": "Klipr" },
   "common": { "cancel": "Batal", "ok": "OK", "save": "Simpan", "delete": "Hapus", "done": "Selesai", "retry": "Coba lagi", "close": "Tutup", "apply": "Terapkan", "reset": "Reset", "on": "Aktif", "off": "Nonaktif" },
+  "crash": {
+    "title": "Klipr tertutup tidak normal sebelumnya",
+    "body": "Salin laporan ini dan kirim ke developer agar masalahnya bisa diperbaiki. Laporan tetap di perangkat ini kecuali kamu membagikannya.",
+    "copy": "Salin laporan",
+    "screenTitle": "Terjadi kesalahan",
+    "screenBody": "Layar ini mengalami error. Project kamu sudah tersimpan."
+  },
   "projects": {
     "title": "Project",
     "new": "Project baru",
@@ -44,6 +51,12 @@
     "emptyProject": "Tambahkan video atau foto sebelum mengekspor.",
     "addText": "Tambah teks",
     "addMusic": "Tambah musik",
+    "addVideo": "Tambah video",
+    "addAudio": "Tambah audio",
+    "emptyHint": "Pilih video atau foto dari galeri",
+    "trackAddVideo": "Tambah video ke track ini",
+    "trackAddAudio": "Tambah audio ke track ini",
+    "trackAddText": "Tambah teks ke track ini",
     "recordVoiceOver": "Rekam voice-over",
     "stopRecording": "Berhenti",
     "transitionShortened": "Dipersingkat: footage di sekitar potongan tidak cukup",

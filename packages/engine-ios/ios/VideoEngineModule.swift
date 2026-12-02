@@ -40,6 +40,8 @@ public class VideoEngineModule: Module {
     AsyncFunction("writeFileAtomic") { (path: String, contents: String) in try MediaTools.writeAtomic(CompositionBuilder.url(path), Data(contents.utf8)) }
     Function("getStats") { self.engine.stats() }
     Function("resetStats") { self.engine.resetStats() }
+    // iOS crashes are collected by the system / Sentry; no on-device report yet.
+    Function("takeLastCrash") { () -> String? in nil }
 
     View(VideoEngineView.self) {}
 

@@ -122,8 +122,13 @@ class VideoEngineModule : Module() {
         }
         Function("getStats") { engine().stats() }
         Function("resetStats") { engine().resetStats(); Unit }
+        Function("takeLastCrash") { appContext.reactContext?.let { CrashLog.take(it) } }
 
         View(VideoEngineView::class) {}
+
+        OnCreate {
+            appContext.reactContext?.let { CrashLog.install(it) }
+        }
 
         OnDestroy {
             engine?.release()

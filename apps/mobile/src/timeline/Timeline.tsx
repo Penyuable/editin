@@ -3,8 +3,9 @@ import { Canvas, Group, Image as SkImageNode, Line, RoundedRect, Text as SkText,
 import { clipEnd, snapTime, timeline, type Clip, type Project, type Track } from '@klipr/project-model';
 import { VideoEngine } from '@klipr/engine-js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Platform, View, type LayoutChangeEvent } from 'react-native';
+import { Platform, Pressable, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { Icon } from '../ui/Icon';
 import { colors } from '../ui/theme';
 
 /**
@@ -15,6 +16,9 @@ import { colors } from '../ui/theme';
  */
 const ROW = { video: 42, text: 28, audio: 32 } as const;
 const GAP = 4;
+/** Width of the track-header column (type icon; tap to add to that track). */
+const GUTTER = 44;
+const TRACK_COLOR = { video: colors.trackVideo, audio: colors.trackAudio, text: colors.trackText } as const;
 const HANDLE = 18;
 const SNAP_PX = 10;
 const MIN_PPS = 8;
@@ -29,7 +33,18 @@ type Props = {
   /** Runs a timeline edit as part of a continuous gesture (coalesced into one undo step). */
   onEdit: (label: string, coalesceKey: string, fn: (d: Project) => void) => void;
   onEditEnd: () => void;
+  /** Tap on a track header: add media/text to that track. */
+  onAddToTrack: (track: Track) => void;
+  /** Accessibility label per track type for the header buttons. */
+  addLabels: Record<Track['type'], string>;
 };
+
+/** Height the timeline will take for this project (used by the editor layout). */
+export function timelineHeight(project: Project): number {
+  const l = lanes(project);
+  const last = l[l.length - 1];
+  return (last?.y ?? 0) + (last?.h ?? 0) + 8;
+}
 
 type Lane = { track: Track; y: number; h: number };
 
@@ -84,7 +99,7 @@ export function Timeline(props: Props) {
   const [pps, setPps] = useState(60); // pixels per second
   const thumbs = useThumbnails(project);
   const layout = useMemo(() => lanes(project), [project]);
-  const height = (layout[layout.length - 1]?.y ?? 0) + (layout[layout.length - 1]?.h ?? 0) + 8;
+  const height = timelineHeight(project);
   const center = width / 2;
   const toX = (t: number) => center + (t - playhead) * pps;
   const toT = (x: number) => playhead + (x - center) / pps;
@@ -174,7 +189,28 @@ export function Timeline(props: Props) {
   const totalW = Math.max(width, toX(Math.max(1, timelineEnd(project)) + 5));
 
   return (
-    <View style={{ height, backgroundColor: colors.bg }} onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)} accessibilityLabel="timeline" testID="timeline">
+    <View style={{ height, flexDirection: 'row', backgroundColor: colors.bg }}>
+      <View style={{ width: GUTTER, height }}>
+        {layout.map((l) => (
+          <Pressable
+            key={l.track.id}
+            onPress={() => props.onAddToTrack(l.track)}
+            accessibilityRole="button"
+            accessibilityLabel={props.addLabels[l.track.type]}
+            testID={`track-${l.track.id}`}
+            style={({ pressed }) => ({
+              position: 'absolute', top: l.y, left: 4, width: GUTTER - 8, height: l.h, borderRadius: 6,
+              alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? colors.border : colors.surface2,
+            })}
+          >
+            <Icon name={l.track.type} size={l.h >= 36 ? 18 : 15} color={TRACK_COLOR[l.track.type]} />
+            <View style={{ position: 'absolute', right: 1, bottom: 1 }}>
+              <Icon name="plus" size={10} color={colors.textDim} />
+            </View>
+          </Pressable>
+        ))}
+      </View>
+      <View style={{ flex: 1, height }} onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)} accessibilityLabel="timeline" testID="timeline">
       <GestureDetector gesture={gesture}>
         <Canvas style={{ width, height }}>
           {layout.map((l) => (
@@ -201,7 +237,7 @@ export function Timeline(props: Props) {
                           return <SkImageNode key={i} image={strip[idx]!} x={tx} y={l.y + 2} width={tileW} height={l.h - 4} fit="cover" opacity={0.85} />;
                         })
                       : null}
-                    <SkText x={x0 + 6} y={l.y + 14} text={label(c, project)} font={font} color={colors.text} />
+                    <SkText x={x0 + 6} y={l.y + 14} text={label(c)} font={font} color={colors.text} />
                     {c.kind === 'video' && c.transitionOut ? <RoundedRect x={x1 - 8} y={l.y + l.h / 2 - 8} width={16} height={16} r={3} color={colors.accent} /> : null}
                     {selected ? (
                       <Group>
@@ -218,6 +254,7 @@ export function Timeline(props: Props) {
           <Line p1={{ x: center, y: 0 }} p2={{ x: center, y: height }} color={colors.playhead} strokeWidth={2} />
         </Canvas>
       </GestureDetector>
+      </View>
     </View>
   );
 }
@@ -228,9 +265,10 @@ function timelineEnd(p: Project): number {
   return end;
 }
 
-function label(c: Clip, p: Project): string {
+function label(c: Clip): string {
   if (c.kind === 'text') return c.text.slice(0, 24) || 'T';
   const speed = c.speed !== 1 ? ` ${c.speed}×` : '';
   const d = clipEnd(c) - c.start;
-  return `${d.toFixed(1)}s${speed}${c.kind === 'audio' ? ' ♪' : ''}${p.media.find((m) => m.id === c.mediaId)?.kind === 'image' ? ' ▣' : ''}`;
+  // Plain text only: the Skia system font has no music/box glyphs (the track header shows the type).
+  return `${d.toFixed(1)}s${speed}`;
 }

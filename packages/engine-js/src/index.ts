@@ -45,6 +45,8 @@ declare class VideoEngineModule extends NativeModule<EngineEvents> {
   writeFileAtomic(path: string, contents: string): Promise<void>;
   getStats(): EngineStats;
   resetStats(): void;
+  /** Report of the last native crash (stored on device only), returned once; null if none. */
+  takeLastCrash(): string | null;
 }
 
 export const VideoEngine = requireNativeModule<VideoEngineModule>('VideoEngine');

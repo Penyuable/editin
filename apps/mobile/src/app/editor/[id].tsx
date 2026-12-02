@@ -1,19 +1,20 @@
 import { VideoEngine, VideoEngineView } from '@klipr/engine-js';
-import { clipEnd, findClip, projectDuration, timeline, type Clip } from '@klipr/project-model';
+import { clipEnd, findClip, projectDuration, timeline, type Clip, type Track } from '@klipr/project-model';
 import { AudioModule, RecordingPresets, useAudioRecorder } from 'expo-audio';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useEditor } from '../../lib/engine';
-import { addVoiceOver, importAudio, importFromGallery } from '../../lib/media';
+import { addVoiceOver, importAudio, importFromGallery, MAIN_VIDEO_TRACK } from '../../lib/media';
 import { readProject } from '../../lib/storage/projects';
 import { AudioPanel, EditPanel, EffectsPanel, TextPanel, TransitionsPanel } from '../../panels/ClipPanels';
 import { GradePanel } from '../../panels/GradePanel';
-import { Timeline } from '../../timeline/Timeline';
+import { Timeline, timelineHeight } from '../../timeline/Timeline';
 import { IconButton, Row } from '../../ui/controls';
-import { colors, space } from '../../ui/theme';
+import { Icon } from '../../ui/Icon';
+import { colors, font, space } from '../../ui/theme';
 
 type Panel = 'edit' | 'color' | 'effects' | 'transitions' | 'text' | 'audio';
 
@@ -30,6 +31,7 @@ export default function Editor() {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const [recording, setRecording] = useState(false);
   const { height: screenH } = useWindowDimensions();
+  const [rootH, setRootH] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -76,10 +78,11 @@ export default function Editor() {
 
   const showFailure = (e: unknown) => Alert.alert(t('editor.importFailed'), e instanceof Error ? e.message : String(e));
 
-  const doImport = async () => {
+  const doImport = async (trackId = MAIN_VIDEO_TRACK) => {
+    if (importing) return;
     setImporting(t('editor.importing', { done: 0, total: '…' }));
     try {
-      const r = await importFromGallery((done, total) => setImporting(t('editor.importing', { done, total })));
+      const r = await importFromGallery((done, total) => setImporting(t('editor.importing', { done, total })), trackId, playhead);
       if (r.failed.length > 0) Alert.alert(t('editor.importFailed'), r.failed.slice(0, 5).join('\n'));
     } catch (e) {
       showFailure(e);
@@ -88,15 +91,32 @@ export default function Editor() {
     }
   };
 
-  const doImportMusic = async () => {
+  const doImportMusic = async (trackId = 'trk_a1') => {
+    if (importing) return;
     setImporting(t('editor.importing', { done: 0, total: 1 }));
     try {
-      await importAudio('trk_a1', playhead, 'music');
+      await importAudio(trackId, playhead, 'music');
     } catch (e) {
       showFailure(e);
     } finally {
       setImporting(null);
     }
+  };
+
+  const addText = (trackId = 'trk_t1') => {
+    const cid = store.run('add text', (d) => timeline.insertTextClip(d, trackId, playhead, 'Klipr'));
+    if (cid) {
+      store.select(cid);
+      setPanel('text');
+    } else {
+      showFailure(useEditor.getState().lastError ?? '');
+    }
+  };
+
+  const addToTrack = (track: Track) => {
+    if (track.type === 'video') void doImport(track.id);
+    else if (track.type === 'audio') void doImportMusic(track.id);
+    else addText(track.id);
   };
 
   const toggleRecord = async () => {
@@ -121,9 +141,17 @@ export default function Editor() {
     }
   };
 
+  // Fixed rows never shrink; the preview gets what is left after keeping room for the panel, so
+  // the toolbar (add video/audio) stays visible on every screen size and font scale.
+  const usable = rootH || screenH;
+  const fixed = HEADER_H + TRANSPORT_H + timelineHeight(project) + TOOLBAR_H;
+  const previewH = Math.round(Math.max(PREVIEW_MIN, Math.min(usable * 0.4, usable - fixed - PANEL_MIN)));
+  const empty = projectDuration(project) <= 0;
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-      <Row style={{ paddingHorizontal: space.md, justifyContent: 'space-between' }}>
+      <View style={{ flex: 1 }} onLayout={(e) => setRootH(Math.round(e.nativeEvent.layout.height))}>
+      <Row style={{ height: HEADER_H, paddingHorizontal: space.md, justifyContent: 'space-between' }}>
         <IconButton label="Back" glyph="‹" onPress={() => router.back()} />
         <TextInput
           value={project.name}
@@ -137,8 +165,23 @@ export default function Editor() {
         <IconButton label={t('editor.export')} glyph="⇪" onPress={() => router.push(`/export/${project.id}`)} testID="export" />
       </Row>
 
-      <View style={{ height: Math.max(180, Math.round(screenH * 0.3)), backgroundColor: '#000' }}>
+      <View style={{ height: previewH, backgroundColor: '#000' }}>
         <VideoEngineView style={{ flex: 1 }} />
+        {empty && !importing ? (
+          <View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center' }} pointerEvents="box-none">
+            <Pressable
+              onPress={() => void doImport()}
+              accessibilityRole="button"
+              accessibilityLabel={t('editor.addVideo')}
+              testID="empty-import"
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.sm, height: 52, paddingHorizontal: space.xl, borderRadius: 26, backgroundColor: colors.accent, opacity: pressed ? 0.7 : 1 })}
+            >
+              <Icon name="plus" size={22} color={colors.accentText} />
+              <Text style={{ color: colors.accentText, fontSize: font.md, fontWeight: '700' }}>{t('editor.addVideo')}</Text>
+            </Pressable>
+            <Text style={{ color: colors.textDim, marginTop: space.sm, fontSize: font.sm }}>{t('editor.emptyHint')}</Text>
+          </View>
+        ) : null}
         {importing ? (
           <View style={{ position: 'absolute', bottom: 8, alignSelf: 'center', backgroundColor: colors.surface2, padding: 8, borderRadius: 8 }}>
             <Text style={{ color: colors.text }}>{importing}</Text>
@@ -146,11 +189,20 @@ export default function Editor() {
         ) : null}
       </View>
 
-      <Row style={{ justifyContent: 'center', paddingVertical: 4 }}>
+      <Row style={{ height: TRANSPORT_H, justifyContent: 'center' }}>
         <Text style={{ color: colors.textDim, fontVariant: ['tabular-nums'] }}>
           {playhead.toFixed(2)} / {projectDuration(project).toFixed(2)}s
         </Text>
-        <IconButton label={playing ? 'Pause' : 'Play'} glyph={playing ? '❚❚' : '▶'} onPress={() => (playing ? VideoEngine.pause() : VideoEngine.play())} testID="play" />
+        <Pressable
+          onPress={() => (playing ? VideoEngine.pause() : VideoEngine.play())}
+          accessibilityRole="button"
+          accessibilityLabel={playing ? 'Pause' : 'Play'}
+          hitSlop={8}
+          testID="play"
+          style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface2, opacity: pressed ? 0.6 : 1 })}
+        >
+          <Icon name={playing ? 'pause' : 'play'} size={22} color={colors.text} />
+        </Pressable>
       </Row>
 
       <Timeline
@@ -161,19 +213,27 @@ export default function Editor() {
         onSelect={store.select}
         onEdit={(label, key, fn) => store.run(label, fn, { coalesceKey: key })}
         onEditEnd={store.endGesture}
+        onAddToTrack={addToTrack}
+        addLabels={{ video: t('editor.trackAddVideo'), audio: t('editor.trackAddAudio'), text: t('editor.trackAddText') }}
       />
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.sm, gap: 2 }}>
-        <IconButton label={t('editor.import')} glyph="＋" onPress={() => void doImport()} testID="import" />
-        <IconButton label={t('editor.split')} glyph="✂" disabled={!selected} onPress={split} testID="split" />
-        <IconButton label={t('editor.duplicate')} glyph="⧉" disabled={!selected} onPress={() => selected && store.run('duplicate', (d) => timeline.duplicateClip(d, selected.id))} />
-        <IconButton label={t('editor.delete')} glyph="🗑" disabled={!selected} onPress={() => { if (selected) { store.run('delete', (d) => timeline.removeClip(d, selected.id)); store.select(null); } }} />
-        <IconButton label={t('editor.addText')} glyph="T" onPress={() => { const cid = store.run('add text', (d) => timeline.insertTextClip(d, 'trk_t1', playhead, 'Klipr')); if (cid) { store.select(cid); setPanel('text'); } }} />
-        <IconButton label={t('editor.addMusic')} glyph="♪" onPress={() => void doImportMusic()} testID="add-music" />
-        <IconButton label={recording ? t('editor.stopRecording') : t('editor.recordVoiceOver')} glyph={recording ? '■' : '🎙'} active={recording} onPress={() => void toggleRecord()} />
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ flexGrow: 0, flexShrink: 0, height: TOOLBAR_H }}
+        contentContainerStyle={{ paddingHorizontal: space.sm, gap: 4, alignItems: 'center' }}
+      >
+        <IconButton primary icon="video" label={t('editor.addVideo')} onPress={() => void doImport()} testID="import" />
+        <IconButton primary icon="audio" label={t('editor.addAudio')} onPress={() => void doImportMusic()} testID="add-music" />
+        <IconButton icon="text" label={t('editor.addText')} onPress={() => addText()} testID="add-text" />
+        <IconButton icon={recording ? 'stop' : 'mic'} label={recording ? t('editor.stopRecording') : t('editor.recordVoiceOver')} active={recording} onPress={() => void toggleRecord()} />
+        <View style={{ width: 1, height: 32, backgroundColor: colors.border, marginHorizontal: 4 }} />
+        <IconButton icon="split" label={t('editor.split')} disabled={!selected} onPress={split} testID="split" />
+        <IconButton icon="duplicate" label={t('editor.duplicate')} disabled={!selected} onPress={() => selected && store.run('duplicate', (d) => timeline.duplicateClip(d, selected.id))} />
+        <IconButton icon="delete" label={t('editor.delete')} disabled={!selected} onPress={() => { if (selected) { store.run('delete', (d) => timeline.removeClip(d, selected.id)); store.select(null); } }} />
       </ScrollView>
 
-      <View style={{ flex: 1, minHeight: 160, paddingHorizontal: space.md, paddingTop: space.sm, borderTopWidth: 1, borderColor: colors.border }}>
+      <View style={{ flex: 1, minHeight: 0, paddingHorizontal: space.md, paddingTop: space.sm, borderTopWidth: 1, borderColor: colors.border }}>
         {!selected ? (
           <Text style={{ color: colors.textDim, textAlign: 'center', marginTop: space.lg }}>{t('editor.noSelection')}</Text>
         ) : (
@@ -192,9 +252,16 @@ export default function Editor() {
           </>
         )}
       </View>
+      </View>
     </SafeAreaView>
   );
 }
+
+const HEADER_H = 56;
+const TRANSPORT_H = 48;
+const TOOLBAR_H = 64;
+const PREVIEW_MIN = 150;
+const PANEL_MIN = 150;
 
 function safeFind(p: Parameters<typeof findClip>[0], id: string): Clip | null {
   try {

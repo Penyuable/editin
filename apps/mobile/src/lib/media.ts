@@ -19,6 +19,9 @@ const mediaDir = () => {
 
 export type ImportProgress = (done: number, total: number) => void;
 
+/** The main (bottom) video track; imports are appended to it by default. */
+export const MAIN_VIDEO_TRACK = 'trk_v1';
+
 const EXT_BY_MIME: Record<string, string> = {
   'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/3gpp': '3gp', 'video/webm': 'webm', 'video/x-matroska': 'mkv',
   'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif', 'image/gif': 'gif',
@@ -54,11 +57,12 @@ function errorText(e: unknown): string {
 }
 
 /**
- * Pick photos/videos and append them to the main video track. Uses the system Photo Picker,
+ * Pick photos/videos and add them to a video track: appended to the main track, or placed at
+ * the playhead (else after the last clip) on an overlay track. Uses the system Photo Picker,
  * which needs no storage permission on Android 13+ (older versions fall back to the system
  * picker, which grants access to the chosen items itself), so a denied permission never blocks.
  */
-export async function importFromGallery(onProgress: ImportProgress): Promise<ImportResult> {
+export async function importFromGallery(onProgress: ImportProgress, trackId = MAIN_VIDEO_TRACK, playhead = 0): Promise<ImportResult> {
   const res = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images', 'videos'],
     allowsMultipleSelection: true,
@@ -81,16 +85,20 @@ export async function importFromGallery(onProgress: ImportProgress): Promise<Imp
   onProgress(assets.length, assets.length);
   if (media.length === 0) return { added: 0, failed };
   const store = useEditor.getState();
-  const track = store.doc?.project.tracks.find((t) => t.id === 'trk_v1');
-  const at = track ? Math.max(0, ...track.clips.map((c) => c.start + (c.kind === 'text' ? c.duration : (c.out - c.in) / c.speed))) : 0;
-  store.run('import', (d) => {
-    timeline.addMedia(d, media);
-    timeline.insertVideoClips(d, 'trk_v1', media.map((m) => m.id), at);
-  });
-  const err = useEditor.getState().lastError;
-  if (err) return { added: 0, failed: [...failed, err] };
-  for (const m of media) void ensureProxy(m);
-  return { added: media.length, failed };
+  const track = store.doc?.project.tracks.find((t) => t.id === trackId);
+  const end = track ? Math.max(0, ...track.clips.map((c) => c.start + (c.kind === 'text' ? c.duration : (c.out - c.in) / c.speed))) : 0;
+  const starts = trackId === MAIN_VIDEO_TRACK ? [end] : [playhead, end];
+  for (const at of starts) {
+    const ids = store.run('import', (d) => {
+      timeline.addMedia(d, media);
+      return timeline.insertVideoClips(d, trackId, media.map((m) => m.id), at);
+    });
+    if (ids) {
+      for (const m of media) void ensureProxy(m);
+      return { added: media.length, failed };
+    }
+  }
+  return { added: 0, failed: [...failed, useEditor.getState().lastError ?? 'no room on this track'] };
 }
 
 /** Sources taller than 1080p get a 720p proxy for preview (WARN-10). */
