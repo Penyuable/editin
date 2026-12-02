@@ -102,12 +102,15 @@ class CompositionFactory(private val context: Context, private val fonts: FontRe
         val uri = if (!o.forExport && media.proxyUri != null) media.proxyUri else media.localUri
         val effects = listOf<Effect>(ClipEffect(item, state, o.width, o.height))
         if (item.isImage) {
-            val mi = MediaItem.Builder().setUri(uri).setImageDurationMs(max(1L, (item.duration * 1000).roundToLong())).build()
-            return EditedMediaItem.Builder(mi).setFrameRate(o.fps).setEffects(Effects(emptyList(), effects)).build()
+            val ms = max(1L, (item.duration * 1000).roundToLong())
+            val mi = MediaItem.Builder().setUri(uri).setImageDurationMs(ms).build()
+            return EditedMediaItem.Builder(mi).setDurationUs(ms * 1000).setFrameRate(o.fps).setEffects(Effects(emptyList(), effects)).build()
         }
+        val startUs = (max(0.0, item.sourceIn) * 1e6).roundToLong()
+        val endUs = (item.sourceOut * 1e6).roundToLong()
         val clipping = MediaItem.ClippingConfiguration.Builder()
-            .setStartPositionUs((max(0.0, item.sourceIn) * 1e6).roundToLong())
-            .setEndPositionUs((item.sourceOut * 1e6).roundToLong())
+            .setStartPositionUs(startUs)
+            .setEndPositionUs(endUs)
             .build()
         val mi = MediaItem.Builder().setUri(uri).setClippingConfiguration(clipping).build()
         val audio = mutableListOf<AudioProcessor>()
@@ -120,6 +123,9 @@ class CompositionFactory(private val context: Context, private val fonts: FontRe
             )
         }
         val b = EditedMediaItem.Builder(mi)
+            // CompositionPlayer needs the ORIGINAL media duration upfront (it cannot probe files);
+            // presentation duration is derived from it, the clipping and the speed.
+            .setDurationUs(sourceDurationUs(media.duration, endUs))
             .setEffects(Effects(audio, effects))
             .setRemoveAudio(removeAudio || !media.hasAudio)
             .setFrameRate(o.fps)
@@ -135,12 +141,16 @@ class CompositionFactory(private val context: Context, private val fonts: FontRe
                 is PlanItem.ClipItem -> {
                     val media = project.media[item.mediaId] ?: error("missing media ${item.mediaId}")
                     val clip = project.clip(item.clipId) as? Clip.Audio
+                    val endUs = (item.sourceOut * 1e6).roundToLong()
                     val clipping = MediaItem.ClippingConfiguration.Builder()
-                        .setStartPositionUs((item.sourceIn * 1e6).roundToLong())
-                        .setEndPositionUs((item.sourceOut * 1e6).roundToLong()).build()
+                        .setStartPositionUs((max(0.0, item.sourceIn) * 1e6).roundToLong())
+                        .setEndPositionUs(endUs).build()
                     val mi = MediaItem.Builder().setUri(media.localUri).setClippingConfiguration(clipping).build()
                     val gain = GainAudioProcessor(item.clipId, state, item.start, item.speed, null, null, forceMute = clip == null)
-                    val eb = EditedMediaItem.Builder(mi).setRemoveVideo(true).setEffects(Effects(listOf(gain), emptyList()))
+                    val eb = EditedMediaItem.Builder(mi)
+                        .setDurationUs(sourceDurationUs(media.duration, endUs))
+                        .setRemoveVideo(true)
+                        .setEffects(Effects(listOf(gain), emptyList()))
                     if (item.speed != 1.0) eb.setSpeed(constantSpeed(item.speed.toFloat()))
                     b.addItem(eb.build())
                 }
@@ -150,9 +160,15 @@ class CompositionFactory(private val context: Context, private val fonts: FontRe
     }
 
     private fun filler(durationSec: Double, argb: Int, o: Options): EditedMediaItem {
-        val mi = MediaItem.Builder().setUri(clearImage).setImageDurationMs(max(1L, (durationSec * 1000).roundToLong())).build()
-        return EditedMediaItem.Builder(mi).setFrameRate(o.fps).setEffects(Effects(emptyList(), listOf(SolidEffect(argb, o.width, o.height)))).build()
+        val ms = max(1L, (durationSec * 1000).roundToLong())
+        val mi = MediaItem.Builder().setUri(clearImage).setImageDurationMs(ms).build()
+        return EditedMediaItem.Builder(mi).setDurationUs(ms * 1000).setFrameRate(o.fps)
+            .setEffects(Effects(emptyList(), listOf(SolidEffect(argb, o.width, o.height)))).build()
     }
+
+    /** Original media duration in µs, never shorter than the clip end (float rounding). */
+    private fun sourceDurationUs(mediaDurationSec: Double, clipEndUs: Long): Long =
+        max(max(1L, (mediaDurationSec * 1e6).roundToLong()), clipEndUs)
 
     private fun constantSpeed(speed: Float) = object : SpeedProvider {
         override fun getSpeed(timeUs: Long) = speed

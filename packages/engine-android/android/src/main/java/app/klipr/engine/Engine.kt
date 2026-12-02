@@ -184,13 +184,28 @@ class Engine(private val context: Context, private val events: EngineEvents) {
         val pos = old?.currentPosition ?: 0L
         val wasPlaying = old?.isPlaying == true
         main.removeCallbacks(timeTicker)
-        old?.release()
+        try {
+            old?.release()
+        } catch (e: Exception) {
+            android.util.Log.w("KliprEngine", "player release failed", e)
+        }
         player = null
-        val pl = createPlayer()
-        pl.setComposition(composition, pos)
-        surface?.let { pl.setVideoSurface(it, surfaceSize) }
-        pl.prepare()
-        if (wasPlaying) pl.play()
+        try {
+            val pl = createPlayer()
+            pl.setComposition(composition, pos)
+            surface?.let { pl.setVideoSurface(it, surfaceSize) }
+            pl.prepare()
+            if (wasPlaying) pl.play()
+        } catch (e: Exception) {
+            // A preview problem must never close the app: report it and keep the editor usable.
+            android.util.Log.e("KliprEngine", "preview setup failed", e)
+            try {
+                player?.release()
+            } catch (ignored: Exception) {
+            }
+            player = null
+            emitError("E_DECODER", e.message ?: "preview could not start", recoverable = true)
+        }
     }
 
     private fun createPlayer(): CompositionPlayer {
