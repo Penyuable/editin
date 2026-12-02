@@ -275,27 +275,48 @@ class Engine(private val context: Context, private val events: EngineEvents) {
 
     // ---------------- export ----------------
 
-    fun export(req: ExportRequest, onDone: (Result<Map<String, Any?>>) -> Unit) = main.post {
-        val s = state ?: return@post onDone(Result.failure(IllegalStateException("no project loaded")))
-        if (transformer != null) return@post onDone(Result.failure(IllegalStateException("an export is already running")))
-        player?.pause()
-        // Export renders from a snapshot so edits during export cannot change the output.
-        val snapshot = EngineState(s.project).also { it.compare = null }
-        val wantHevc = req.codec == "hevc"
-        val hevcOk = EncoderUtil.getSupportedEncoders(MimeTypes.VIDEO_H265).isNotEmpty()
-        startExport(snapshot, req, if (wantHevc && hevcOk) MimeTypes.VIDEO_H265 else MimeTypes.VIDEO_H264, usedFallback = wantHevc && !hevcOk, attempt = 0, onDone)
+    /** Completion callback of the running export; resolved exactly once (also on cancel). */
+    private var exportDone: ((Result<Map<String, Any?>>) -> Unit)? = null
+
+    private fun finishExport(result: Result<Map<String, Any?>>) {
+        val cb = exportDone ?: return
+        exportDone = null
+        transformer = null
+        ExportService.stop(context)
+        events.emit("onStateChange", mapOf("state" to "paused"))
+        cb(result)
     }
 
-    private fun startExport(snapshot: EngineState, req: ExportRequest, mime: String, usedFallback: Boolean, attempt: Int, onDone: (Result<Map<String, Any?>>) -> Unit) {
+    fun export(req: ExportRequest, onDone: (Result<Map<String, Any?>>) -> Unit) = main.post {
+        val s = state ?: return@post onDone(Result.failure(IllegalStateException("no project loaded")))
+        if (transformer != null || exportDone != null) return@post onDone(Result.failure(IllegalStateException("an export is already running")))
+        if (s.project.duration <= 0.0) return@post onDone(Result.failure(IllegalStateException("the project is empty")))
+        exportDone = onDone
+        try {
+            player?.pause()
+            // Export renders from a snapshot so edits during export cannot change the output.
+            val snapshot = EngineState(s.project).also { it.compare = null }
+            val wantHevc = req.codec == "hevc"
+            val hevcOk = EncoderUtil.getSupportedEncoders(MimeTypes.VIDEO_H265).isNotEmpty()
+            startExport(snapshot, req, if (wantHevc && hevcOk) MimeTypes.VIDEO_H265 else MimeTypes.VIDEO_H264, usedFallback = wantHevc && !hevcOk, attempt = 0)
+        } catch (e: Exception) {
+            // Never let an export problem take down the app: report it to JS instead.
+            finishExport(Result.failure(e))
+        }
+    }
+
+    private fun startExport(snapshot: EngineState, req: ExportRequest, mime: String, usedFallback: Boolean, attempt: Int) {
         val p = snapshot.project
         val composition: Composition = try {
             factory.build(p, CompositionPlan.build(p), snapshot, CompositionFactory.Options(req.width, req.height, req.fps, forExport = true, watermark = req.watermark))
         } catch (e: Exception) {
-            return onDone(Result.failure(e))
+            return finishExport(Result.failure(e))
         }
         val out = File(req.outputUri.removePrefix("file://"))
         out.parentFile?.mkdirs()
-        val tmp = File(out.parentFile, ".${out.name}.part")
+        // Keep the .mp4 extension on the temp file: the muxer output must be an MP4.
+        val tmp = File(out.parentFile, ".${out.nameWithoutExtension}.part.mp4")
+        tmp.delete()
         val started = System.nanoTime()
         val bitrate = if (req.bitrate > 0) req.bitrate else defaultBitrate(req.width, req.height, req.fps, mime)
         val encoderFactory = DefaultEncoderFactory.Builder(context)
@@ -311,11 +332,9 @@ class Engine(private val context: Context, private val events: EngineEvents) {
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                     main.removeCallbacks(poll)
-                    transformer = null
-                    ExportService.stop(context)
-                    if (!tmp.renameTo(out)) return onDone(Result.failure(IllegalStateException("cannot finalize export")))
-                    events.emit("onStateChange", mapOf("state" to "paused"))
-                    onDone(Result.success(mapOf(
+                    out.delete()
+                    if (!tmp.renameTo(out)) return finishExport(Result.failure(IllegalStateException("cannot finalize export")))
+                    finishExport(Result.success(mapOf(
                         "uri" to android.net.Uri.fromFile(out).toString(),
                         "durationMs" to ((System.nanoTime() - started) / 1e6).roundToLong(),
                         "codec" to if (mime == MimeTypes.VIDEO_H265) "hevc" else "h264",
@@ -325,23 +344,28 @@ class Engine(private val context: Context, private val events: EngineEvents) {
 
                 override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
                     main.removeCallbacks(poll)
-                    transformer = null
                     tmp.delete()
                     // Encoder quirks (MediaTek/Exynos): retry once with H.264 before failing (WARN-12).
                     val encoderFailure = exportException.errorCode in ExportException.ERROR_CODE_ENCODER_INIT_FAILED..ExportException.ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED
-                    if (encoderFailure && attempt == 0) {
-                        startExport(snapshot, req, MimeTypes.VIDEO_H264, usedFallback = true, attempt = 1, onDone)
+                    if (encoderFailure && attempt == 0 && exportDone != null) {
+                        transformer = null
+                        main.post {
+                            try {
+                                startExport(snapshot, req, MimeTypes.VIDEO_H264, usedFallback = true, attempt = 1)
+                            } catch (e: Exception) {
+                                finishExport(Result.failure(e))
+                            }
+                        }
                         return
                     }
-                    ExportService.stop(context)
-                    events.emit("onStateChange", mapOf("state" to "paused"))
-                    onDone(Result.failure(exportException))
+                    finishExport(Result.failure(exportException))
                 }
             })
             .build()
         transformer = t
         val holder = ProgressHolder()
         poll = Runnable {
+            if (transformer !== t) return@Runnable
             if (t.getProgress(holder) == Transformer.PROGRESS_STATE_AVAILABLE) {
                 val progress = holder.progress / 100.0
                 events.emit("onProgress", mapOf("kind" to "export", "id" to out.name, "progress" to progress))
@@ -351,17 +375,23 @@ class Engine(private val context: Context, private val events: EngineEvents) {
         }
         ExportService.start(context)
         events.emit("onStateChange", mapOf("state" to "exporting"))
-        t.start(composition, tmp.absolutePath)
+        try {
+            t.start(composition, tmp.absolutePath)
+        } catch (e: Exception) {
+            return finishExport(Result.failure(e))
+        }
         main.postDelayed(poll, 250)
     }
 
     fun cancelExport() = main.post {
         val t = transformer ?: return@post
-        t.cancel()
-        transformer = null
-        ExportService.stop(context)
-        events.emit("onStateChange", mapOf("state" to "paused"))
-        emitError("E_EXPORT_CANCELLED", "export cancelled", recoverable = true)
+        try {
+            t.cancel()
+        } catch (e: Exception) {
+            android.util.Log.w("KliprExport", "cancel failed", e)
+        }
+        // Resolve the pending JS promise so the export screen does not hang.
+        finishExport(Result.failure(IllegalStateException("export cancelled")))
     }
 
     private fun defaultBitrate(w: Int, h: Int, fps: Int, mime: String): Int {
@@ -426,14 +456,42 @@ private fun socModel(): String = if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODE
 
 /** Keeps the process in the foreground during export and shows progress (F-13). */
 object ExportService {
+    @Volatile private var running = false
+
     fun start(context: Context) {
-        val i = Intent(context, ExportForegroundService::class.java)
-        if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(i) else context.startService(i)
+        try {
+            val i = Intent(context, ExportForegroundService::class.java)
+            if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(i) else context.startService(i)
+            running = true
+        } catch (e: Exception) {
+            // e.g. ForegroundServiceStartNotAllowedException: export continues without notification.
+            android.util.Log.w("KliprExport", "cannot start export service", e)
+        }
     }
 
-    fun update(context: Context, percent: Int) = ExportForegroundService.updateProgress(context, percent)
+    fun update(context: Context, percent: Int) {
+        if (!running) return
+        try {
+            ExportForegroundService.updateProgress(context, percent)
+        } catch (e: Exception) {
+            android.util.Log.w("KliprExport", "progress notification failed", e)
+        }
+    }
 
+    /**
+     * Stops via an intent the service handles AFTER its startForeground() call, instead of
+     * stopService(), which crashes the app when it races ahead of startForeground().
+     */
     fun stop(context: Context) {
-        context.stopService(Intent(context, ExportForegroundService::class.java))
+        if (!running) return
+        running = false
+        try {
+            context.startService(Intent(context, ExportForegroundService::class.java).setAction(ExportForegroundService.ACTION_STOP))
+        } catch (e: Exception) {
+            try {
+                context.stopService(Intent(context, ExportForegroundService::class.java))
+            } catch (ignored: Exception) {
+            }
+        }
     }
 }

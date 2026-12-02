@@ -29,6 +29,9 @@ public class VideoEngineModule: Module {
 
     AsyncFunction("probeMedia") { (uri: String) -> [String: Any] in try await MediaTools.probe(uri) }
     AsyncFunction("hashFile") { (uri: String) -> String in try MediaTools.hash(uri) }
+    AsyncFunction("copyFile") { (uri: String, dest: String) in
+      try MediaTools.writeAtomic(CompositionBuilder.url(dest), try Data(contentsOf: CompositionBuilder.url(uri), options: .mappedIfSafe))
+    }
     AsyncFunction("createProxy") { (uri: String, id: String) -> String in
       try await MediaTools.createProxy(uri, id: id) { p in self.sendEvent("onProgress", ["kind": "proxy", "id": id, "progress": p]) }
     }

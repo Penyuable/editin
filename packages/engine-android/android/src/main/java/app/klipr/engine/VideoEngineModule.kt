@@ -64,17 +64,28 @@ class VideoEngineModule : Module() {
         Function("setCompareSplit") { clipId: String, x: Double -> engine().setCompareSplit(clipId, x); Unit }
 
         AsyncFunction("export") { options: Map<String, Any?>, promise: Promise ->
-            val req = ExportRequest(
-                width = (options["width"] as Number).toInt(),
-                height = (options["height"] as Number).toInt(),
-                fps = (options["fps"] as Number).toInt(),
-                codec = options["codec"] as String,
-                bitrate = (options["bitrate"] as? Number)?.toInt() ?: 0,
-                watermark = options["watermark"] as Boolean,
-                outputUri = options["outputUri"] as String,
-            )
+            val req = try {
+                ExportRequest(
+                    width = (options["width"] as Number).toInt(),
+                    height = (options["height"] as Number).toInt(),
+                    fps = (options["fps"] as? Number)?.toInt() ?: 30,
+                    codec = options["codec"] as? String ?: "h264",
+                    bitrate = (options["bitrate"] as? Number)?.toInt() ?: 0,
+                    watermark = options["watermark"] as? Boolean ?: true,
+                    outputUri = options["outputUri"] as String,
+                )
+            } catch (e: Exception) {
+                promise.reject(EngineException("E_PROJECT_INVALID", "invalid export options", e))
+                return@AsyncFunction
+            }
             engine().export(req) { result ->
-                result.fold({ promise.resolve(it) }, { promise.reject(EngineException("E_ENCODER", it.message ?: "export failed", it)) })
+                result.fold(
+                    { promise.resolve(it) },
+                    {
+                        val cancelled = it.message?.contains("cancel") == true
+                        promise.reject(EngineException(if (cancelled) "E_EXPORT_CANCELLED" else "E_ENCODER", it.message ?: "export failed", it))
+                    },
+                )
             }
         }
         Function("cancelExport") { engine().cancelExport(); Unit }
@@ -87,6 +98,7 @@ class VideoEngineModule : Module() {
             }
         }
         AsyncFunction("hashFile") { uri: String, promise: Promise -> io(promise, "E_IO") { tools.hash(uri) } }
+        AsyncFunction("copyFile") { uri: String, destPath: String, promise: Promise -> io(promise, "E_IO") { tools.copy(uri, destPath); null } }
         AsyncFunction("createProxy") { uri: String, id: String, promise: Promise ->
             scope.launch {
                 try {

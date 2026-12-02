@@ -55,6 +55,24 @@ class MediaTools(private val context: Context) {
         return "sha256:" + md.digest().joinToString("") { "%02x".format(it) }
     }
 
+    /** Stream-copy a file:// or content:// source into a local file (temp + fsync + rename). */
+    fun copy(uri: String, destPath: String) {
+        val target = File(Uri.parse(destPath).path ?: destPath.removePrefix("file://"))
+        target.parentFile?.mkdirs()
+        val tmp = File(target.parentFile, ".${target.name}.tmp")
+        open(uri).use { input ->
+            FileOutputStream(tmp).use { out ->
+                input.copyTo(out, 1 shl 16)
+                out.flush()
+                out.fd.sync()
+            }
+        }
+        if (!tmp.renameTo(target)) {
+            tmp.delete()
+            throw java.io.IOException("cannot move imported file into place")
+        }
+    }
+
     fun probe(uri: String): MediaInfo {
         val type = context.contentResolver.getType(Uri.parse(uri)) ?: guessMime(uri)
         if (type.startsWith("image/")) {

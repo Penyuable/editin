@@ -33,6 +33,8 @@ declare class VideoEngineModule extends NativeModule<EngineEvents> {
   probeMedia(uri: string): Promise<MediaInfo>;
   /** sha256 of a file, computed on a native background thread. */
   hashFile(uri: string): Promise<string>;
+  /** Copy a file:// or content:// source to a local file path/URI (atomic, native thread). */
+  copyFile(uri: string, destPath: string): Promise<void>;
   /** Creates (or reuses) a 720p proxy for >1080p video. Emits onProgress(kind='proxy'). */
   createProxy(uri: string, id: string): Promise<string>;
   /** JPEG thumbnails across the clip, written to the cache dir. */

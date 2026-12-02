@@ -9,6 +9,7 @@ import { Text, View } from 'react-native';
 import { useSession } from '../../lib/auth';
 import { useEditor } from '../../lib/engine';
 import { exportSize } from '../../lib/exportSize';
+import { projectDuration } from '@klipr/project-model';
 import { reportError } from '../../lib/sentry';
 import { Button, Segmented } from '../../ui/controls';
 import { colors, font, space } from '../../ui/theme';
@@ -34,12 +35,13 @@ export default function ExportScreen() {
 
   if (!project) return null;
   const size = exportSize(project.canvas, Number(res));
+  const empty = projectDuration(project) <= 0;
 
   const start = async () => {
     setStatus(null);
     setProgress(0);
     try {
-      const perm = await requestPermissionsAsync(true);
+      // Optional permissions must never block or break the export itself.
       await Notifications.requestPermissionsAsync().catch(() => undefined);
       const out = `${Paths.cache.uri.replace(/\/$/, '')}/export_${project.id}_${Date.now()}.mp4`;
       const defaultBitrate = Math.round(size.width * size.height * Number(fps) * (codec === 'hevc' ? 0.06 : 0.1));
@@ -49,8 +51,17 @@ export default function ExportScreen() {
         watermark: !pro,
         outputUri: out,
       });
-      if (perm.granted) await Asset.create(result.uri);
-      setStatus(t('export.done'));
+      let saved = false;
+      try {
+        const perm = await requestPermissionsAsync(true);
+        if (perm.granted) {
+          await Asset.create(result.uri);
+          saved = true;
+        }
+      } catch (e) {
+        reportError(e, { op: 'export.saveToGallery' });
+      }
+      setStatus(saved ? t('export.done') : t('export.savedNoGallery'));
       await Notifications.scheduleNotificationAsync({ content: { title: t('export.notificationTitle'), body: t('export.notificationBody') }, trigger: null }).catch(() => undefined);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
@@ -87,7 +98,10 @@ export default function ExportScreen() {
           <Button label={t('export.cancel')} kind="danger" onPress={() => VideoEngine.cancelExport()} testID="cancel-export" />
         </>
       ) : (
-        <Button label={t('export.start')} kind="primary" onPress={() => void start()} testID="start-export" />
+        <>
+          <Button label={t('export.start')} kind="primary" disabled={empty} onPress={() => void start()} testID="start-export" />
+          {empty && <Text style={{ color: colors.textDim }}>{t('editor.emptyProject')}</Text>}
+        </>
       )}
       {status && <Text style={{ color: colors.text }} testID="export-status">{status}</Text>}
     </View>

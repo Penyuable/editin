@@ -74,26 +74,50 @@ export default function Editor() {
     store.run('split', (d) => timeline.splitClip(d, selected.id, playhead));
   };
 
+  const showFailure = (e: unknown) => Alert.alert(t('editor.importFailed'), e instanceof Error ? e.message : String(e));
+
   const doImport = async () => {
     setImporting(t('editor.importing', { done: 0, total: '…' }));
     try {
-      await importFromGallery((done, total) => setImporting(t('editor.importing', { done, total })));
+      const r = await importFromGallery((done, total) => setImporting(t('editor.importing', { done, total })));
+      if (r.failed.length > 0) Alert.alert(t('editor.importFailed'), r.failed.slice(0, 5).join('\n'));
+    } catch (e) {
+      showFailure(e);
+    } finally {
+      setImporting(null);
+    }
+  };
+
+  const doImportMusic = async () => {
+    setImporting(t('editor.importing', { done: 0, total: 1 }));
+    try {
+      await importAudio('trk_a1', playhead, 'music');
+    } catch (e) {
+      showFailure(e);
     } finally {
       setImporting(null);
     }
   };
 
   const toggleRecord = async () => {
-    if (!recording) {
-      const perm = await AudioModule.requestRecordingPermissionsAsync();
-      if (!perm.granted) return;
-      await recorder.prepareToRecordAsync();
-      recorder.record();
-      setRecording(true);
-    } else {
-      await recorder.stop();
+    try {
+      if (!recording) {
+        const perm = await AudioModule.requestRecordingPermissionsAsync();
+        if (!perm.granted) {
+          Alert.alert(t('editor.micDenied'));
+          return;
+        }
+        await recorder.prepareToRecordAsync();
+        recorder.record();
+        setRecording(true);
+      } else {
+        await recorder.stop();
+        setRecording(false);
+        if (recorder.uri) await addVoiceOver(recorder.uri, 'trk_a2', playhead);
+      }
+    } catch (e) {
       setRecording(false);
-      if (recorder.uri) await addVoiceOver(recorder.uri, 'trk_a2', playhead);
+      showFailure(e);
     }
   };
 
@@ -145,7 +169,7 @@ export default function Editor() {
         <IconButton label={t('editor.duplicate')} glyph="⧉" disabled={!selected} onPress={() => selected && store.run('duplicate', (d) => timeline.duplicateClip(d, selected.id))} />
         <IconButton label={t('editor.delete')} glyph="🗑" disabled={!selected} onPress={() => { if (selected) { store.run('delete', (d) => timeline.removeClip(d, selected.id)); store.select(null); } }} />
         <IconButton label={t('editor.addText')} glyph="T" onPress={() => { const cid = store.run('add text', (d) => timeline.insertTextClip(d, 'trk_t1', playhead, 'Klipr')); if (cid) { store.select(cid); setPanel('text'); } }} />
-        <IconButton label={t('editor.addMusic')} glyph="♪" onPress={() => void importAudio('trk_a1', playhead, 'music')} />
+        <IconButton label={t('editor.addMusic')} glyph="♪" onPress={() => void doImportMusic()} testID="add-music" />
         <IconButton label={recording ? t('editor.stopRecording') : t('editor.recordVoiceOver')} glyph={recording ? '■' : '🎙'} active={recording} onPress={() => void toggleRecord()} />
       </ScrollView>
 

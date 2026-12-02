@@ -19,13 +19,28 @@ class ExportForegroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val n = build(this, 0)
-        if (Build.VERSION.SDK_INT >= 35) {
-            startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING)
-        } else if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        } else {
-            startForeground(NOTIFICATION_ID, n)
+        // Always enter the foreground first: a service started with startForegroundService() that
+        // stops without calling startForeground() crashes the whole app (exports that finish or
+        // fail quickly used to hit this).
+        try {
+            val n = build(this, 0)
+            if (Build.VERSION.SDK_INT >= 35) {
+                startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING)
+            } else if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            } else {
+                startForeground(NOTIFICATION_ID, n)
+            }
+        } catch (e: Exception) {
+            // Not allowed (e.g. started from background): the export still runs, just without
+            // the notification.
+            android.util.Log.w("KliprExport", "startForeground failed", e)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_STOP) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
         }
         return START_NOT_STICKY
     }
@@ -36,6 +51,7 @@ class ExportForegroundService : Service() {
     }
 
     companion object {
+        const val ACTION_STOP = "app.klipr.engine.action.STOP_EXPORT_SERVICE"
         private const val CHANNEL = "klipr_export"
         private const val NOTIFICATION_ID = 4107
 
