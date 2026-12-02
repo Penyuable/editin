@@ -149,26 +149,47 @@ class Engine(private val context: Context, private val events: EngineEvents) {
         return Size(((c.width * scale).roundToInt() / 2) * 2, ((c.height * scale).roundToInt() / 2) * 2)
     }
 
+    private val rebuildNow = Runnable { doRebuild() }
+
+    /**
+     * Schedules a composition rebuild when the structure changed. Structural edits arrive in
+     * bursts during trim/move drags, so they are debounced; forced rebuilds run immediately.
+     */
     private fun rebuild(force: Boolean) {
+        val s = state ?: return
+        val p = s.project
+        val key = structure(p, minOf(previewSize(p).width, previewSize(p).height))
+        if (!force && key == structureKey) return
+        structureKey = key
+        main.removeCallbacks(rebuildNow)
+        if (force) main.post(rebuildNow) else main.postDelayed(rebuildNow, REBUILD_DEBOUNCE_MS)
+    }
+
+    private fun doRebuild() {
         val s = state ?: return
         val p = s.project
         val size = previewSize(p)
         lastPreviewHeight = minOf(size.width, size.height)
-        val key = structure(p, lastPreviewHeight)
-        if (!force && key == structureKey) return
-        structureKey = key
+        structureKey = structure(p, lastPreviewHeight)
         val composition = try {
             factory.build(p, CompositionPlan.build(p), s, CompositionFactory.Options(size.width, size.height, p.canvas.fps, forExport = false, watermark = false))
         } catch (e: Exception) {
             emitError("E_PROJECT_INVALID", e.message ?: "invalid project", recoverable = true)
             return
         }
-        val pl = player ?: createPlayer()
-        val pos = if (player != null) pl.currentPosition else 0L
-        val wasPlaying = pl.isPlaying
+        // A CompositionPlayer using MultipleInputVideoGraph cannot take a second composition once
+        // the first has ended (Media3 1.11 signals end-of-input twice and crashes), so every
+        // structural change gets a fresh player. Releasing also frees decoders/GL (WARN-11).
+        val old = player
+        val pos = old?.currentPosition ?: 0L
+        val wasPlaying = old?.isPlaying == true
+        main.removeCallbacks(timeTicker)
+        old?.release()
+        player = null
+        val pl = createPlayer()
         pl.setComposition(composition, pos)
-        pl.prepare()
         surface?.let { pl.setVideoSurface(it, surfaceSize) }
+        pl.prepare()
         if (wasPlaying) pl.play()
     }
 
@@ -200,7 +221,12 @@ class Engine(private val context: Context, private val events: EngineEvents) {
 
             override fun onPlayerError(error: PlaybackException) {
                 // Decoder failures differ per chipset (WARN-12): surface them, keep the app alive.
-                val code = if (error.errorCode in PlaybackException.ERROR_CODE_DECODER_INIT_FAILED..PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED) "E_DECODER" else "E_MEDIA_MISSING"
+                val code = when (error.errorCode) {
+                    in PlaybackException.ERROR_CODE_DECODER_INIT_FAILED..PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED -> "E_DECODER"
+                    PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED -> "E_GPU"
+                    in PlaybackException.ERROR_CODE_IO_UNSPECIFIED..PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE -> "E_MEDIA_MISSING"
+                    else -> "E_DECODER"
+                }
                 emitError(code, error.message ?: "playback error", recoverable = true)
             }
         })
@@ -383,6 +409,7 @@ class Engine(private val context: Context, private val events: EngineEvents) {
     /** Release player, transformer and listeners (WARN-11). */
     fun release() = main.post {
         main.removeCallbacks(timeTicker)
+        main.removeCallbacks(rebuildNow)
         transformer?.cancel()
         transformer = null
         player?.release()
@@ -392,6 +419,8 @@ class Engine(private val context: Context, private val events: EngineEvents) {
         }
     }
 }
+
+private const val REBUILD_DEBOUNCE_MS = 200L
 
 private fun socModel(): String = if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else Build.HARDWARE
 

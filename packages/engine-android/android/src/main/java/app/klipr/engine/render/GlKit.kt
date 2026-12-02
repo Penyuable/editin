@@ -25,7 +25,11 @@ class KslProgram(val name: String, val id: Int, private val samplerLocs: IntArra
             if (samplerLocs[i] >= 0) GLES30.glUniform1i(samplerLocs[i], i)
         }
         if (uLoc >= 0 && uniformVec4s > 0) GLES30.glUniform4fv(uLoc, uniformVec4s, uniforms, 0)
+        GlKit.bindEmptyVao()
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+        // Media3 draws with client-side vertex arrays, which GLES 3 only allows while VAO 0 is
+        // bound: leaving our VAO bound makes Media3's next draw fail with GL_INVALID_OPERATION.
+        GLES30.glBindVertexArray(0)
         GlKit.check("draw $name")
     }
 }
