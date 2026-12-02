@@ -74,7 +74,8 @@
       "@react-native-google-signin/google-signin",
       "@sentry/react-native/expo",
       "expo-router",
-      "expo-iap"
+      "expo-iap",
+      "./plugins/with-cmake-version"
     ],
     "extra": {
       "apiUrl": "http://10.0.2.2:8080",
