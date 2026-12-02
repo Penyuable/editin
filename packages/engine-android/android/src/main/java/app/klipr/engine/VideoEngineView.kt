@@ -16,11 +16,11 @@ class VideoEngineView(context: Context, appContext: AppContext) : ExpoView(conte
             override fun surfaceCreated(holder: SurfaceHolder) = Unit
 
             override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-                VideoEngineModule.engine?.attachSurface(holder.surface, width, height)
+                VideoEngineModule.setSurface(holder.surface, width, height)
             }
 
             override fun surfaceDestroyed(holder: SurfaceHolder) {
-                VideoEngineModule.engine?.attachSurface(null, 0, 0)
+                VideoEngineModule.setSurface(null, 0, 0)
             }
         })
     }

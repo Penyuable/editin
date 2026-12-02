@@ -38,7 +38,9 @@ const EPS = 1e-6;
 
 /** Deep copy that also works on Immer drafts. */
 function clone<T>(x: T): T {
-  return structuredClone(isDraft(x) ? (current(x as never) as T) : x);
+  // JSON round-trip instead of structuredClone (not guaranteed on Hermes); projects are plain JSON.
+  const v = isDraft(x) ? (current(x as never) as T) : x;
+  return v === undefined ? v : (JSON.parse(JSON.stringify(v)) as T);
 }
 
 export function frameDuration(p: Project): number {

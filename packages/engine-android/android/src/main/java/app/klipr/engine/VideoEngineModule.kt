@@ -30,7 +30,11 @@ class VideoEngineModule : Module() {
         val ctx = appContext.reactContext ?: throw EngineException("E_GPU", "no context")
         return Engine(ctx, object : EngineEvents {
             override fun emit(name: String, payload: Map<String, Any?>) = sendEvent(name, payload)
-        }).also { engine = it }
+        }).also { e ->
+            engine = e
+            // The preview view may have attached its surface before the engine existed.
+            surface?.let { (s, w, h) -> e.attachSurface(s, w, h) }
+        }
     }
 
     private fun io(promise: Promise, code: String, block: suspend () -> Any?) {
@@ -119,5 +123,13 @@ class VideoEngineModule : Module() {
     companion object {
         @Volatile var engine: Engine? = null
             private set
+
+        /** Last preview surface reported by VideoEngineView (kept for a late-created engine). */
+        @Volatile private var surface: Triple<android.view.Surface, Int, Int>? = null
+
+        fun setSurface(s: android.view.Surface?, width: Int, height: Int) {
+            surface = s?.let { Triple(it, width, height) }
+            engine?.attachSurface(s, width, height)
+        }
     }
 }

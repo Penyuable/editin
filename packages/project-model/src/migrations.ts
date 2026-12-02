@@ -26,7 +26,8 @@ export function migrateRaw(
   target: number = CURRENT_SCHEMA_VERSION,
 ): JsonObject {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new ProjectFormatError('project must be a JSON object');
-  let doc = structuredClone(raw) as JsonObject;
+  // JSON round-trip instead of structuredClone: projects are plain JSON and Hermes may lack it.
+  let doc = JSON.parse(JSON.stringify(raw)) as JsonObject;
   let v = doc.schemaVersion;
   if (typeof v !== 'number' || !Number.isInteger(v) || v < 1) throw new ProjectFormatError('missing or invalid schemaVersion');
   if (v > target) throw new ProjectFormatError(`project was created by a newer app (schemaVersion ${v}); please update the app`);
