@@ -62,10 +62,23 @@ class CompositionFactory(private val context: Context, private val fonts: FontRe
             override fun getOverlaySettings(inputId: Int, presentationTimeUs: Long): OverlaySettings = StaticOverlaySettings.Builder().build()
         }
         val overlay: Effect = OverlayEffect(state, o.width, o.height, o.watermark, countStats = !o.forExport, fonts = fonts)
-        return Composition.Builder(sequences)
-            .setVideoCompositorSettings(settings)
-            .setEffects(Effects(emptyList(), listOf(overlay)))
-            .build()
+        val b = Composition.Builder(sequences).setEffects(Effects(emptyList(), listOf(overlay)))
+        // Media3's single-input graph (one video sequence, e.g. an empty project) rejects custom
+        // compositor settings; every item already renders at the output size, so DEFAULT is fine.
+        val videoSequences = plan.sequences.count { it.kind != PlanSequence.Kind.AUDIO }
+        if (videoSequences >= 2) b.setVideoCompositorSettings(settings)
+        return b.build()
+    }
+
+    companion object {
+        /**
+         * Frame processor shared by preview and export: SDR input stays in its original
+         * (Rec.709 gamma) encoding so KSL grading sees the same values on both platforms (D11).
+         */
+        fun frameProcessorFactory(): androidx.media3.effect.DefaultVideoFrameProcessor.Factory =
+            androidx.media3.effect.DefaultVideoFrameProcessor.Factory.Builder()
+                .setSdrWorkingColorSpace(androidx.media3.effect.DefaultVideoFrameProcessor.WORKING_COLOR_SPACE_ORIGINAL)
+                .build()
     }
 
     private fun videoSequence(project: EngineProject, seq: PlanSequence, state: EngineState, o: Options): EditedMediaItemSequence {

@@ -4,7 +4,7 @@ import { AudioModule, RecordingPresets, useAudioRecorder } from 'expo-audio';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useEditor } from '../../lib/engine';
 import { addVoiceOver, importAudio, importFromGallery } from '../../lib/media';
@@ -29,6 +29,7 @@ export default function Editor() {
   const [importing, setImporting] = useState<string | null>(null);
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const [recording, setRecording] = useState(false);
+  const { height: screenH } = useWindowDimensions();
 
   useEffect(() => {
     let alive = true;
@@ -112,7 +113,7 @@ export default function Editor() {
         <IconButton label={t('editor.export')} glyph="⇪" onPress={() => router.push(`/export/${project.id}`)} testID="export" />
       </Row>
 
-      <View style={{ flex: 1, backgroundColor: '#000' }}>
+      <View style={{ height: Math.max(180, Math.round(screenH * 0.3)), backgroundColor: '#000' }}>
         <VideoEngineView style={{ flex: 1 }} />
         {importing ? (
           <View style={{ position: 'absolute', bottom: 8, alignSelf: 'center', backgroundColor: colors.surface2, padding: 8, borderRadius: 8 }}>
@@ -148,7 +149,7 @@ export default function Editor() {
         <IconButton label={recording ? t('editor.stopRecording') : t('editor.recordVoiceOver')} glyph={recording ? '■' : '🎙'} active={recording} onPress={() => void toggleRecord()} />
       </ScrollView>
 
-      <View style={{ height: 300, paddingHorizontal: space.md, paddingTop: space.sm, borderTopWidth: 1, borderColor: colors.border }}>
+      <View style={{ flex: 1, minHeight: 160, paddingHorizontal: space.md, paddingTop: space.sm, borderTopWidth: 1, borderColor: colors.border }}>
         {!selected ? (
           <Text style={{ color: colors.textDim, textAlign: 'center', marginTop: space.lg }}>{t('editor.noSelection')}</Text>
         ) : (

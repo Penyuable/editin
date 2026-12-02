@@ -13,8 +13,8 @@ import { colors } from '../ui/theme';
  * Tap selects a clip; dragging a selected clip moves it (snapping to edges/playhead, across
  * tracks of the same kind); its edge handles trim at frame precision. Pinch zooms.
  */
-const ROW = { video: 52, text: 34, audio: 38 } as const;
-const GAP = 6;
+const ROW = { video: 42, text: 28, audio: 32 } as const;
+const GAP = 4;
 const HANDLE = 18;
 const SNAP_PX = 10;
 const MIN_PPS = 8;

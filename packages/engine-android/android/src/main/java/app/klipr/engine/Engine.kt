@@ -13,6 +13,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.MultipleInputVideoGraph
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.CompositionPlayer
 import androidx.media3.transformer.DefaultEncoderFactory
@@ -172,7 +173,11 @@ class Engine(private val context: Context, private val events: EngineEvents) {
     }
 
     private fun createPlayer(): CompositionPlayer {
-        val pl = CompositionPlayer.Builder(context).build()
+        // CompositionPlayer defaults to a single-input graph, which ignores every sequence but
+        // one; multi-track layering and A/B-roll transitions need the multiple-input graph.
+        val pl = CompositionPlayer.Builder(context)
+            .setVideoGraphFactory(MultipleInputVideoGraph.Factory(CompositionFactory.frameProcessorFactory()))
+            .build()
         pl.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 events.emit("onStateChange", mapOf("state" to if (isPlaying) "playing" else "paused"))
@@ -276,6 +281,7 @@ class Engine(private val context: Context, private val events: EngineEvents) {
             .setVideoMimeType(mime)
             .setAudioMimeType(MimeTypes.AUDIO_AAC)
             .setEncoderFactory(encoderFactory)
+            .setVideoFrameProcessorFactory(CompositionFactory.frameProcessorFactory())
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                     main.removeCallbacks(poll)
