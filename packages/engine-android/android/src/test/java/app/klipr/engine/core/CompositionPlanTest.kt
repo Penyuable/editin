@@ -76,6 +76,21 @@ class CompositionPlanTest {
     }
 
     @Test
+    fun audioSequencesArePaddedToTheProjectEnd() {
+        // A 5 s music clip at 2.7 s under a 10 s video: the audio sequence must also last 10 s.
+        val p = project(
+            Track("v1", "video", false, false, listOf(video("a", 0.0, 0.0, 10.0))),
+            Track("a1", "audio", false, false, listOf(Clip.Audio("m1", 2.7, "m", 0.0, 5.0, 1.0, 1.0, 0.0, 0.0))),
+        )
+        val audio = CompositionPlan.build(p).sequences.single { it.kind == PlanSequence.Kind.AUDIO }
+        assertTrue(audio.items.first() is PlanItem.Gap) // 0..2.7
+        assertTrue(audio.items[1] is PlanItem.ClipItem) // 2.7..7.7
+        assertTrue(audio.items.last() is PlanItem.Gap) // 7.7..10
+        assertEquals(10.0, audio.items.last().end, 1e-9)
+        audio.items.zipWithNext().forEach { (x, y) -> assertEquals(x.end, y.start, 1e-9) }
+    }
+
+    @Test
     fun noHandlesMeansHardCut() {
         val p = project(Track("v1", "video", false, false, listOf(
             video("a", 0.0, 56.0, 60.0, Transition("crossfade", 1.0)), // ends at media end: no tail

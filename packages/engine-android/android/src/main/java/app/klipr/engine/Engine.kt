@@ -79,25 +79,32 @@ class Engine(private val context: Context, private val events: EngineEvents) {
 
     // ---------------- project ----------------
 
+    /** Guards [raw]/[resolved]: loads and patches arrive on IO threads and must apply in order. */
+    private val docLock = Any()
+
     fun loadProject(projectJson: String, resolvedJson: String) {
         val json = JSONObject(projectJson)
-        resolved = EngineProject.parseResolved(JSONObject(resolvedJson))
-        val project = EngineProject.parse(json, resolved)
-        raw = json
+        val project = synchronized(docLock) {
+            resolved = EngineProject.parseResolved(JSONObject(resolvedJson))
+            EngineProject.parse(json, resolved).also { raw = json }
+        }
         main.post {
             state = EngineState(project).also { s -> prefetchLuts(s, project) }
             structureKey = null
-            rebuild(force = true)
+            // A newly opened project starts at the top, paused — never at the previous
+            // project's position (which showed a black frame past its end).
+            doRebuild(0L, false)
         }
     }
 
     fun applyPatches(patchesJson: String, resolvedJson: String) {
-        val json = raw ?: throw IllegalStateException("no project loaded")
-        val copy = JSONObject(json.toString())
-        JsonPatch.apply(copy, JSONArray(patchesJson))
-        resolved = EngineProject.parseResolved(JSONObject(resolvedJson))
-        val project = EngineProject.parse(copy, resolved) // validate before committing
-        raw = copy
+        val project = synchronized(docLock) {
+            val json = raw ?: throw IllegalStateException("no project loaded")
+            val copy = JSONObject(json.toString())
+            JsonPatch.apply(copy, JSONArray(patchesJson))
+            resolved = EngineProject.parseResolved(JSONObject(resolvedJson))
+            EngineProject.parse(copy, resolved).also { raw = copy } // validate before committing
+        }
         main.post {
             val s = state ?: return@post
             s.project = project
@@ -152,6 +159,38 @@ class Engine(private val context: Context, private val events: EngineEvents) {
     private val rebuildNow = Runnable { doRebuild() }
 
     /**
+     * Set once the player reached STATE_ENDED. Media3 1.11's MultipleInputVideoGraph keeps the
+     * compositor inputs marked as ended, so seeking or playing that player again queues frames
+     * into ended inputs and fails with ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED (E_GPU). Such a
+     * player is replaced by a fresh one instead of being reused.
+     */
+    private var playerEnded = false
+
+    /** Set when the player reported an error (it is then IDLE and must be replaced). */
+    private var playerFailed = false
+
+    /** Last known preview position, used when a player has to be recreated. */
+    private var lastPositionMs = 0L
+
+    /** Times of automatic player recoveries; bounded so a persistent error is reported. */
+    private val recoveries = ArrayDeque<Long>()
+
+    private fun projectEndMs(): Long = ((state?.project?.duration ?: 0.0) * 1000).roundToLong()
+
+    /**
+     * The furthest position the preview may be put at: the last frame. A player positioned on
+     * the project end has its compositor inputs ended, and the next frame fails with E_GPU.
+     */
+    private fun lastFrameMs(): Long {
+        val endMs = projectEndMs()
+        val fps = maxOf(1, state?.project?.canvas?.fps ?: 30)
+        return maxOf(0L, endMs - 1000L / fps)
+    }
+
+    /** A player that can still be seeked/played, or null when it must be recreated. */
+    private fun usablePlayer(): CompositionPlayer? = player?.takeIf { !playerEnded && !playerFailed }
+
+    /**
      * Schedules a composition rebuild when the structure changed. Structural edits arrive in
      * bursts during trim/move drags, so they are debounced; forced rebuilds run immediately.
      */
@@ -165,7 +204,15 @@ class Engine(private val context: Context, private val events: EngineEvents) {
         if (force) main.post(rebuildNow) else main.postDelayed(rebuildNow, REBUILD_DEBOUNCE_MS)
     }
 
-    private fun doRebuild() {
+    /**
+     * Replaces the preview player with a fresh one for the current project.
+     * @param startMs position to start at (default: where the old player was)
+     * @param playAfter whether to start playing (default: whether the old player was playing)
+     */
+    private fun doRebuild(startMs: Long? = null, playAfter: Boolean? = null) {
+        main.removeCallbacks(rebuildNow)
+        // The export borrowed the codecs; finishExport() rebuilds the preview afterwards.
+        if (exportDone != null) return
         val s = state ?: return
         val p = s.project
         val size = previewSize(p)
@@ -181,15 +228,18 @@ class Engine(private val context: Context, private val events: EngineEvents) {
         // the first has ended (Media3 1.11 signals end-of-input twice and crashes), so every
         // structural change gets a fresh player. Releasing also frees decoders/GL (WARN-11).
         val old = player
-        val pos = old?.currentPosition ?: 0L
-        val wasPlaying = old?.isPlaying == true
+        val endMs = projectEndMs()
+        var pos = startMs ?: old?.currentPosition ?: lastPositionMs
+        // Starting at (or past) the end shows nothing and leaves an already-ended player.
+        if (endMs > 0 && pos >= endMs) pos = lastFrameMs()
+        val wasPlaying = playAfter ?: (old?.isPlaying == true)
         main.removeCallbacks(timeTicker)
-        try {
-            old?.release()
-        } catch (e: Exception) {
-            android.util.Log.w("KliprEngine", "player release failed", e)
-        }
-        player = null
+        main.removeCallbacks(flushSeek)
+        pendingSeekMs = -1L
+        releasePlayer()
+        playerEnded = false
+        playerFailed = false
+        lastPositionMs = pos
         try {
             val pl = createPlayer()
             pl.setComposition(composition, pos)
@@ -199,12 +249,23 @@ class Engine(private val context: Context, private val events: EngineEvents) {
         } catch (e: Exception) {
             // A preview problem must never close the app: report it and keep the editor usable.
             android.util.Log.e("KliprEngine", "preview setup failed", e)
-            try {
-                player?.release()
-            } catch (ignored: Exception) {
-            }
-            player = null
+            releasePlayer()
             emitError("E_DECODER", e.message ?: "preview could not start", recoverable = true)
+        }
+    }
+
+    /**
+     * Detaches the current player, then releases it. Detaching first means callbacks that Media3
+     * delivers during release (e.g. ERROR_CODE_TIMEOUT when a decoder is slow to stop) come from
+     * a player that is no longer current and are ignored.
+     */
+    private fun releasePlayer() {
+        val old = player ?: return
+        player = null
+        try {
+            old.release()
+        } catch (e: Exception) {
+            android.util.Log.w("KliprEngine", "player release failed", e)
         }
     }
 
@@ -223,11 +284,18 @@ class Engine(private val context: Context, private val events: EngineEvents) {
                     main.post(timeTicker)
                 } else {
                     main.removeCallbacks(timeTicker)
+                    // Exact resting position, so the UI's extrapolated playhead settles on it.
+                    if (player === pl) emitTime(pl.currentPosition)
                 }
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_ENDED) events.emit("onStateChange", mapOf("state" to "ended"))
+                if (player !== pl) return
+                if (playbackState == Player.STATE_ENDED) {
+                    playerEnded = true
+                    lastPositionMs = pl.currentPosition
+                    events.emit("onStateChange", mapOf("state" to "ended"))
+                }
                 if (playbackState == Player.STATE_READY && lastSeekStartNs != 0L) {
                     lastSeekMs = (System.nanoTime() - lastSeekStartNs) / 1e6
                     lastSeekStartNs = 0L
@@ -235,12 +303,25 @@ class Engine(private val context: Context, private val events: EngineEvents) {
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                if (player !== pl) return
+                playerFailed = true
+                lastPositionMs = pl.currentPosition
                 // Decoder failures differ per chipset (WARN-12): surface them, keep the app alive.
                 val code = when (error.errorCode) {
                     in PlaybackException.ERROR_CODE_DECODER_INIT_FAILED..PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED -> "E_DECODER"
                     PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED -> "E_GPU"
                     in PlaybackException.ERROR_CODE_IO_UNSPECIFIED..PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE -> "E_MEDIA_MISSING"
                     else -> "E_DECODER"
+                }
+                android.util.Log.w("KliprEngine", "preview error $code (${error.errorCodeName})", error)
+                // Transient failures (codec reclaimed in the background, a decoder briefly held by
+                // another app) recover with a fresh player. A failure that repeats is reported.
+                val now = android.os.SystemClock.elapsedRealtime()
+                while (recoveries.isNotEmpty() && now - recoveries.first() > RECOVERY_WINDOW_MS) recoveries.removeFirst()
+                if (code != "E_MEDIA_MISSING" && recoveries.size < MAX_RECOVERIES) {
+                    recoveries.addLast(now)
+                    main.post { if (player === pl) doRebuild(lastPositionMs, false) }
+                    return
                 }
                 emitError(code, error.message ?: "playback error", recoverable = true)
             }
@@ -249,25 +330,108 @@ class Engine(private val context: Context, private val events: EngineEvents) {
         return pl
     }
 
+    private fun emitTime(positionMs: Long) {
+        val endMs = projectEndMs()
+        val ms = if (endMs > 0) positionMs.coerceAtMost(endMs) else positionMs
+        lastPositionMs = ms
+        events.emit("onTimeUpdate", mapOf("time" to ms / 1000.0))
+    }
+
+    /**
+     * While playing, the UI extrapolates the playhead per frame; these updates re-anchor it.
+     *
+     * The ticker also ends playback at the project end. Media3 1.11's CompositionPlayer with
+     * MultipleInputVideoGraph only reports STATE_ENDED once every internal sequence player has
+     * ended, which does not reliably happen (its position then runs past the project end and the
+     * preview looks frozen). So playback is paused at the end here and the player is treated as
+     * ended: the next play()/seek gets a fresh player, like after a real STATE_ENDED.
+     */
     private val timeTicker = object : Runnable {
         override fun run() {
             val pl = player ?: return
-            events.emit("onTimeUpdate", mapOf("time" to pl.currentPosition / 1000.0))
-            if (pl.isPlaying) main.postDelayed(this, 50)
+            val endMs = projectEndMs()
+            val pos = pl.currentPosition
+            if (pl.isPlaying && endMs > 0 && pos >= endMs - END_EPSILON_MS) {
+                pl.pause()
+                playerEnded = true
+                emitTime(endMs)
+                events.emit("onStateChange", mapOf("state" to "ended"))
+                return
+            }
+            emitTime(pos)
+            if (!pl.isPlaying) return
+            // Wake up right at the end instead of up to one interval after it.
+            val remaining = endMs - pos
+            main.postDelayed(this, if (endMs > 0 && remaining in 1 until TIME_UPDATE_MS) remaining else TIME_UPDATE_MS)
         }
     }
 
     // ---------------- transport ----------------
 
-    fun play() = main.post { player?.play() }
+    fun play() = main.post {
+        if (state == null) return@post
+        val endMs = projectEndMs()
+        val pl = usablePlayer()
+        if (pl == null) {
+            // Ended or failed player: start a fresh one (from the top when it sat at the end).
+            val from = player?.currentPosition ?: lastPositionMs
+            doRebuild(if (endMs > 0 && from >= endMs - END_EPSILON_MS) 0L else from, true)
+            return@post
+        }
+        if (endMs > 0 && pl.currentPosition >= endMs - END_EPSILON_MS) pl.seekTo(0)
+        pl.play()
+    }
 
     fun pause() = main.post { player?.pause() }
 
-    fun seek(time: Double, exact: Boolean) = main.post {
-        val pl = player ?: return@post
+    // Scrubbing sends a seek per touch move; each one flushes the decoders, so non-exact seeks
+    // are throttled to one per SCRUB_SEEK_INTERVAL_MS (the latest target always wins).
+    private var lastSeekIssuedNs = 0L
+    private var pendingSeekMs = -1L
+    private val flushSeek = Runnable {
+        val ms = pendingSeekMs
+        pendingSeekMs = -1L
+        if (ms >= 0) issueSeek(ms)
+    }
+
+    private fun issueSeek(ms: Long) {
+        lastPositionMs = ms
+        val pl = usablePlayer()
+        if (pl == null) {
+            // Seeking an ended/failed player breaks the video graph: replace it at the target.
+            if (state != null) doRebuild(ms, false)
+            return
+        }
         lastSeekStartNs = System.nanoTime()
-        pl.seekTo((time * 1000).roundToLong().coerceAtLeast(0))
-        if (!exact) events.emit("onTimeUpdate", mapOf("time" to time))
+        lastSeekIssuedNs = lastSeekStartNs
+        pl.seekTo(ms)
+    }
+
+    fun seek(time: Double, exact: Boolean) = main.post {
+        var ms = (time * 1000).roundToLong().coerceAtLeast(0)
+        if (projectEndMs() > 0) ms = ms.coerceAtMost(lastFrameMs())
+        lastPositionMs = ms
+        if (exact) {
+            main.removeCallbacks(flushSeek)
+            pendingSeekMs = -1L
+            issueSeek(ms)
+            return@post
+        }
+        val sinceMs = (System.nanoTime() - lastSeekIssuedNs) / 1_000_000
+        if (pendingSeekMs < 0 && sinceMs >= SCRUB_SEEK_INTERVAL_MS) {
+            issueSeek(ms)
+        } else {
+            val first = pendingSeekMs < 0
+            pendingSeekMs = ms
+            if (first) main.postDelayed(flushSeek, maxOf(0L, SCRUB_SEEK_INTERVAL_MS - sinceMs))
+        }
+    }
+
+    /** Redraws the paused frame (new surface, compare split) without touching an ended player. */
+    private fun redrawPaused() {
+        val pl = player ?: return
+        if (pl.isPlaying) return
+        if (playerEnded || playerFailed) doRebuild(pl.currentPosition, false) else pl.seekTo(pl.currentPosition)
     }
 
     fun setPreviewQuality(q: String) = main.post {
@@ -275,10 +439,34 @@ class Engine(private val context: Context, private val events: EngineEvents) {
         rebuild(force = true)
     }
 
+    /** User-requested retry after a reported preview error: a fresh player at the last position. */
+    fun refreshPreview() = main.post {
+        recoveries.clear()
+        if (state != null) doRebuild(lastPositionMs, false)
+    }
+
     fun setCompareSplit(clipId: String, x: Double) = main.post {
         state?.compare = if (x < 0) null else clipId to x.toFloat()
-        // Redraw the current frame while paused.
-        player?.let { if (!it.isPlaying) it.seekTo(it.currentPosition) }
+        redrawPaused()
+    }
+
+    /**
+     * Leaves the editor: releases the preview player (decoders, GL) so other screens and apps get
+     * the hardware codecs back. loadProject() builds a new one.
+     */
+    fun unload() = main.post {
+        main.removeCallbacks(rebuildNow)
+        main.removeCallbacks(timeTicker)
+        main.removeCallbacks(flushSeek)
+        pendingSeekMs = -1L
+        if (exportDone != null) return@post // an export still renders from its own snapshot
+        releasePlayer()
+        playerEnded = false
+        playerFailed = false
+        state = null
+        synchronized(docLock) { raw = null }
+        structureKey = null
+        lastPositionMs = 0L
     }
 
     /**
@@ -297,20 +485,53 @@ class Engine(private val context: Context, private val events: EngineEvents) {
         val previous = surface
         surface = s
         surfaceSize = Size(width, height)
-        val pl = player ?: return
-        try {
-            // CompositionPlayer only accepts clearing the exact surface it was given; the no-arg
-            // clearVideoSurface() crashed the app whenever it went to the background (pickers).
-            if (s == null) {
+        if (s == null) {
+            val pl = player ?: return
+            try {
+                // CompositionPlayer only accepts clearing the exact surface it was given; the
+                // no-arg clearVideoSurface() crashed the app whenever it went to the background.
                 if (previous != null) pl.clearVideoSurface(previous)
-            } else {
-                pl.setVideoSurface(s, surfaceSize)
-                // A new surface (e.g. back from a picker) starts black; redraw the paused frame.
-                if (!pl.isPlaying) pl.seekTo(pl.currentPosition)
+            } catch (e: Exception) {
+                android.util.Log.w("KliprEngine", "surface change failed", e)
             }
+            suspendPreview()
+            return
+        }
+        val pl = player
+        if (pl == null) {
+            // Back from the background (or a picker): build the preview released on surface loss.
+            if (state != null && exportDone == null) doRebuild(lastPositionMs, false)
+            return
+        }
+        try {
+            pl.setVideoSurface(s, surfaceSize)
+            // Same player, new or resized surface: redraw the paused frame.
+            redrawPaused()
         } catch (e: Exception) {
             android.util.Log.w("KliprEngine", "surface change failed", e)
         }
+    }
+
+    /**
+     * The preview surface is gone (home, another app, a picker, screen off): stop playback at once
+     * and release the player. A player that kept running without a surface did not recover when
+     * the surface came back (black preview, stuck buffering), and releasing gives the hardware
+     * decoders and GL memory back while the app is in the background, which also makes the app a
+     * less likely low-memory kill. applySurface() builds a fresh player when the surface returns.
+     */
+    private fun suspendPreview() {
+        val pl = player ?: return
+        val wasPlaying = pl.isPlaying
+        val pos = pl.currentPosition
+        main.removeCallbacks(rebuildNow)
+        main.removeCallbacks(timeTicker)
+        main.removeCallbacks(flushSeek)
+        pendingSeekMs = -1L
+        releasePlayer()
+        playerEnded = false
+        playerFailed = false
+        if (wasPlaying) events.emit("onStateChange", mapOf("state" to "paused"))
+        emitTime(pos)
     }
 
     // ---------------- export ----------------
@@ -318,13 +539,39 @@ class Engine(private val context: Context, private val events: EngineEvents) {
     /** Completion callback of the running export; resolved exactly once (also on cancel). */
     private var exportDone: ((Result<Map<String, Any?>>) -> Unit)? = null
 
+    /** Preview position to restore once the export (which borrowed the codecs) is done. */
+    private var exportResumeMs = 0L
+
+    /** Partial output of the running export; deleted when the export is cancelled. */
+    private var exportTmp: File? = null
+
     private fun finishExport(result: Result<Map<String, Any?>>) {
         val cb = exportDone ?: return
         exportDone = null
         transformer = null
+        exportTmp = null
         ExportService.stop(context)
         events.emit("onStateChange", mapOf("state" to "paused"))
         cb(result)
+        lastPositionMs = exportResumeMs
+        // Rebuild the preview now only if it is visible; otherwise applySurface() does it later.
+        if (state != null && player == null && surface != null) doRebuild(exportResumeMs, false)
+    }
+
+    /**
+     * Export needs decoders for every input plus an encoder. Many devices (notably mid-range
+     * Exynos/MediaTek) only have a few hardware codec instances, so the paused preview player
+     * gives its decoders back for the duration of the export.
+     */
+    private fun releasePreviewForExport() {
+        exportResumeMs = player?.currentPosition ?: lastPositionMs
+        main.removeCallbacks(rebuildNow)
+        main.removeCallbacks(timeTicker)
+        main.removeCallbacks(flushSeek)
+        pendingSeekMs = -1L
+        releasePlayer()
+        playerEnded = false
+        playerFailed = false
     }
 
     fun export(req: ExportRequest, onDone: (Result<Map<String, Any?>>) -> Unit) = main.post {
@@ -333,7 +580,7 @@ class Engine(private val context: Context, private val events: EngineEvents) {
         if (s.project.duration <= 0.0) return@post onDone(Result.failure(IllegalStateException("the project is empty")))
         exportDone = onDone
         try {
-            player?.pause()
+            releasePreviewForExport()
             // Export renders from a snapshot so edits during export cannot change the output.
             val snapshot = EngineState(s.project).also { it.compare = null }
             val wantHevc = req.codec == "hevc"
@@ -357,6 +604,7 @@ class Engine(private val context: Context, private val events: EngineEvents) {
         // Keep the .mp4 extension on the temp file: the muxer output must be an MP4.
         val tmp = File(out.parentFile, ".${out.nameWithoutExtension}.part.mp4")
         tmp.delete()
+        exportTmp = tmp
         val started = System.nanoTime()
         val bitrate = if (req.bitrate > 0) req.bitrate else defaultBitrate(req.width, req.height, req.fps, mime)
         val encoderFactory = DefaultEncoderFactory.Builder(context)
@@ -430,6 +678,8 @@ class Engine(private val context: Context, private val events: EngineEvents) {
         } catch (e: Exception) {
             android.util.Log.w("KliprExport", "cancel failed", e)
         }
+        // The muxer has stopped; the partial file is useless and only takes storage.
+        exportTmp?.let { if (it.exists() && !it.delete()) android.util.Log.w("KliprExport", "partial export not deleted") }
         // Resolve the pending JS promise so the export screen does not hang.
         finishExport(Result.failure(IllegalStateException("export cancelled")))
     }
@@ -486,12 +736,7 @@ class Engine(private val context: Context, private val events: EngineEvents) {
             android.util.Log.w("KliprEngine", "transformer cancel failed", e)
         }
         transformer = null
-        try {
-            player?.release()
-        } catch (e: Exception) {
-            android.util.Log.w("KliprEngine", "player release failed", e)
-        }
-        player = null
+        releasePlayer()
         if (Build.VERSION.SDK_INT >= 29) {
             (context.getSystemService(Context.POWER_SERVICE) as PowerManager).removeThermalStatusListener(thermalListener)
         }
@@ -499,6 +744,19 @@ class Engine(private val context: Context, private val events: EngineEvents) {
 }
 
 private const val REBUILD_DEBOUNCE_MS = 200L
+
+/** Positions this close to the end count as "at the end" (play restarts from the top). */
+private const val END_EPSILON_MS = 40L
+
+/** Minimum spacing of scrub (non-exact) seeks; the final exact seek is never delayed. */
+private const val SCRUB_SEEK_INTERVAL_MS = 66L
+
+/** Playback position updates to JS; the UI interpolates between them on its own thread. */
+private const val TIME_UPDATE_MS = 100L
+
+/** At most MAX_RECOVERIES automatic player rebuilds per RECOVERY_WINDOW_MS before reporting. */
+private const val MAX_RECOVERIES = 2
+private const val RECOVERY_WINDOW_MS = 15_000L
 
 private fun socModel(): String = if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else Build.HARDWARE
 

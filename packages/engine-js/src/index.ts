@@ -26,6 +26,8 @@ declare class VideoEngineModule extends NativeModule<EngineEvents> {
   /** Seek to timeline time (s). `exact=false` allows the nearest key frame during scrubbing. */
   seek(time: number, exact: boolean): void;
   setPreviewQuality(q: PreviewQuality): void;
+  /** Retry after a preview error: recreates the preview player at the last position. */
+  refreshPreview(): void;
   /** Before/after split for the selected clip (x in 0..1), or -1 to disable. */
   setCompareSplit(clipId: string, x: number): void;
   export(options: ExportOptions): Promise<ExportResult>;
@@ -35,6 +37,11 @@ declare class VideoEngineModule extends NativeModule<EngineEvents> {
   hashFile(uri: string): Promise<string>;
   /** Copy a file:// or content:// source to a local file path/URI (atomic, native thread). */
   copyFile(uri: string, destPath: string): Promise<void>;
+  /**
+   * One-pass import: copy a file:// or content:// source into `dirPath` while hashing it; the
+   * file is named after its sha256 (existing copies are reused). Android only for now.
+   */
+  importFile?(uri: string, dirPath: string, ext: string): Promise<{ hash: string; uri: string }>;
   /** Creates (or reuses) a 720p proxy for >1080p video. Emits onProgress(kind='proxy'). */
   createProxy(uri: string, id: string): Promise<string>;
   /** JPEG thumbnails across the clip, written to the cache dir. */
@@ -47,6 +54,8 @@ declare class VideoEngineModule extends NativeModule<EngineEvents> {
   resetStats(): void;
   /** Report of the last native crash (stored on device only), returned once; null if none. */
   takeLastCrash(): string | null;
+  /** Leaving the editor: release the preview player (decoders, GL). loadProject rebuilds it. */
+  unload(): void;
 }
 
 export const VideoEngine = requireNativeModule<VideoEngineModule>('VideoEngine');

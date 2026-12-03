@@ -6,6 +6,7 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.MediaItem
@@ -27,6 +28,9 @@ import java.io.InputStream
 import java.security.MessageDigest
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+
+/** The file is valid media, but this device cannot decode it (reported as E_UNSUPPORTED_FORMAT). */
+class UnsupportedMediaException(message: String) : IllegalArgumentException(message)
 
 data class MediaInfo(
     val kind: String, val duration: Double, val width: Int, val height: Int, val fps: Double,
@@ -53,6 +57,42 @@ class MediaTools(private val context: Context) {
             }
         }
         return "sha256:" + md.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /**
+     * Import in one pass: stream-copy a file:// or content:// source into [dirPath] while hashing
+     * it (previously the file was read twice, once to hash and once to copy). The file is named
+     * after its hash, so re-importing the same media reuses the existing copy (temp + fsync +
+     * rename, WARN-07). Returns the "sha256:" hash and the file URI.
+     */
+    fun importInto(uri: String, dirPath: String, ext: String): Pair<String, String> {
+        val dir = File(Uri.parse(dirPath).path ?: dirPath.removePrefix("file://")).apply { mkdirs() }
+        val tmp = File(dir, ".import-${System.nanoTime()}.tmp")
+        try {
+            val md = MessageDigest.getInstance("SHA-256")
+            open(uri).use { input ->
+                FileOutputStream(tmp).use { out ->
+                    val buf = ByteArray(1 shl 16)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        md.update(buf, 0, n)
+                        out.write(buf, 0, n)
+                    }
+                    out.flush()
+                    out.fd.sync()
+                }
+            }
+            val hex = md.digest().joinToString("") { "%02x".format(it) }
+            val safeExt = ext.lowercase().filter { it.isLetterOrDigit() }.take(5).ifEmpty { "bin" }
+            val target = File(dir, "${hex.substring(0, 32)}.$safeExt")
+            if (!(target.exists() && target.length() == tmp.length()) && !tmp.renameTo(target)) {
+                throw java.io.IOException("cannot move imported file into place")
+            }
+            return "sha256:$hex" to Uri.fromFile(target).toString()
+        } finally {
+            if (tmp.exists()) tmp.delete()
+        }
     }
 
     /** Stream-copy a file:// or content:// source into a local file (temp + fsync + rename). */
@@ -91,9 +131,13 @@ class MediaTools(private val context: Context) {
                 if (mime.startsWith("video/") && video == null) video = f
                 if (mime.startsWith("audio/") && audio == null) audio = f
             }
-            val f = video ?: audio ?: throw IllegalArgumentException("no audio or video track")
+            val f = video ?: audio ?: throw UnsupportedMediaException("this file has no audio or video track")
             val durUs = if (f.containsKey(MediaFormat.KEY_DURATION)) f.getLong(MediaFormat.KEY_DURATION) else 0L
-            if (video == null) return MediaInfo("audio", durUs / 1e6, 0, 0, 0.0, true, 0, f.getString(MediaFormat.KEY_MIME) ?: "")
+            if (video == null) {
+                requireDecoder(f, "audio")
+                return MediaInfo("audio", durUs / 1e6, 0, 0, 0.0, true, 0, f.getString(MediaFormat.KEY_MIME) ?: "")
+            }
+            requireDecoder(video, "video")
             val rot = if (video.containsKey(MediaFormat.KEY_ROTATION)) video.getInteger(MediaFormat.KEY_ROTATION) else 0
             var w = video.getInteger(MediaFormat.KEY_WIDTH)
             var h = video.getInteger(MediaFormat.KEY_HEIGHT)
@@ -103,6 +147,40 @@ class MediaTools(private val context: Context) {
         } finally {
             ex.release() // WARN-11
         }
+    }
+
+    /**
+     * Rejects media this device cannot decode (e.g. AV1 or 8K HEVC on many phones) at import,
+     * with a clear reason, instead of failing later during playback. Dolby Vision is accepted:
+     * Media3 falls back to its HEVC/AVC base layer.
+     */
+    private fun requireDecoder(format: MediaFormat, kind: String) {
+        val mime = format.getString(MediaFormat.KEY_MIME) ?: return
+        if (mime == MimeTypes.VIDEO_DOLBY_VISION) return
+        val codecs = android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS)
+        val probes = if (kind == "video") {
+            val w = format.getInteger(MediaFormat.KEY_WIDTH)
+            val h = format.getInteger(MediaFormat.KEY_HEIGHT)
+            // Some decoders only list the landscape size; Media3 also tries the rotated size.
+            listOf(MediaFormat.createVideoFormat(mime, w, h), MediaFormat.createVideoFormat(mime, h, w))
+        } else {
+            val rate = if (format.containsKey(MediaFormat.KEY_SAMPLE_RATE)) format.getInteger(MediaFormat.KEY_SAMPLE_RATE) else 44100
+            val ch = if (format.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) format.getInteger(MediaFormat.KEY_CHANNEL_COUNT) else 2
+            listOf(MediaFormat.createAudioFormat(mime, rate, ch))
+        }
+        val found = try {
+            probes.any { codecs.findDecoderForFormat(it) != null }
+        } catch (e: Exception) {
+            true // a quirky codec list must not block imports; playback still reports errors
+        }
+        if (found) return
+        val anySize = kind == "video" && codecs.codecInfos.any { info ->
+            !info.isEncoder && info.supportedTypes.any { it.equals(mime, ignoreCase = true) }
+        }
+        throw UnsupportedMediaException(
+            if (anySize) "this device cannot play $kind at ${format.getInteger(MediaFormat.KEY_WIDTH)}×${format.getInteger(MediaFormat.KEY_HEIGHT)} ($mime)"
+            else "this device has no decoder for $mime",
+        )
     }
 
     private fun guessMime(uri: String): String {
@@ -121,22 +199,46 @@ class MediaTools(private val context: Context) {
             val durUs = (r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L) * 1000
             val dir = File(context.cacheDir, "thumbs").apply { mkdirs() }
             val key = Integer.toHexString(uri.hashCode())
-            return (0 until count).map { i ->
+            var wrote = false
+            val now = System.currentTimeMillis()
+            val result = (0 until count).map { i ->
                 val t = if (count <= 1) 0L else durUs * i / (count - 1).coerceAtLeast(1)
                 val out = File(dir, "${key}_${height}_$i.jpg")
-                if (!out.exists()) {
-                    val frame = r.getFrameAtTime(t.coerceAtMost(maxOf(0L, durUs - 1000)), MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                if (out.exists()) {
+                    out.setLastModified(now) // LRU recency
+                } else {
+                    val at = t.coerceAtMost(maxOf(0L, durUs - 1000))
+                    // Decode straight to thumbnail size: a full 4K frame is ~33 MB per bitmap.
+                    val frame = (if (Build.VERSION.SDK_INT >= 27) r.getScaledFrameAtTime(at, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, height * 4, height) else null)
+                        ?: r.getFrameAtTime(at, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
                         ?: throw IllegalStateException("no frame")
-                    val w = (frame.width * height.toDouble() / frame.height).toInt().coerceAtLeast(1)
-                    val scaled = Bitmap.createScaledBitmap(frame, w, height, true)
+                    val scaled = if (frame.height == height) frame else {
+                        val w = (frame.width * height.toDouble() / frame.height).toInt().coerceAtLeast(1)
+                        Bitmap.createScaledBitmap(frame, w, height, true)
+                    }
                     FileOutputStream(out).use { scaled.compress(Bitmap.CompressFormat.JPEG, 80, it) }
                     if (scaled !== frame) scaled.recycle()
                     frame.recycle()
+                    wrote = true
                 }
                 Uri.fromFile(out).toString()
             }
+            if (wrote) trimCache(dir, MAX_THUMB_CACHE_BYTES)
+            return result
         } finally {
             r.release()
+        }
+    }
+
+    /** Deletes least recently used files until the directory is under 75% of [maxBytes]. */
+    private fun trimCache(dir: File, maxBytes: Long) {
+        val files = dir.listFiles()?.filter { it.isFile } ?: return
+        var total = files.sumOf { it.length() }
+        if (total <= maxBytes) return
+        for (f in files.sortedBy { it.lastModified() }) {
+            if (total <= maxBytes * 3 / 4) break
+            val len = f.length()
+            if (f.delete()) total -= len
         }
     }
 
@@ -194,6 +296,9 @@ class MediaTools(private val context: Context) {
     }
 
     companion object {
+        /** Timeline thumbnails are cheap to regenerate; keep the cache bounded. */
+        private const val MAX_THUMB_CACHE_BYTES = 48L * 1024 * 1024
+
         /** Write to a temp file, fsync, then rename over the target (WARN-07). */
         fun writeAtomic(target: File, bytes: ByteArray) {
             target.parentFile?.mkdirs()

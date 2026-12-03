@@ -7,6 +7,9 @@ package app.klipr.engine.core
  *   so the outgoing and incoming clip overlap in time inside the transition window.
  * - Media3 fills sequence gaps with opaque black, so gaps are filled with transparent filler
  *   items instead, and every video sequence is padded to the project duration.
+ * - Audio sequences are padded to the project duration with silence too: with an audio sequence
+ *   that ends before the video, Media3 1.11's CompositionPlayer never reaches STATE_ENDED (its
+ *   position runs past the project end and playback looks frozen).
  * - Media3's compositor draws input 0 on top, so sequences are ordered top layer first; the
  *   background (canvas color) sequence is last.
  * - Within a track, roll 0 is above roll 1. When the incoming clip of a transition sits on the
@@ -65,6 +68,7 @@ data class CompositionPlan(val sequences: List<PlanSequence>, val duration: Doub
                     items += PlanItem.ClipItem(c.id, c.mediaId, false, c.start, c.end, c.inS, c.outS, c.speed, null, null)
                     cursor = c.end
                 }
+                if (duration > cursor + EPS) items += PlanItem.Gap(cursor, duration)
                 out += PlanSequence(track.id, 0, PlanSequence.Kind.AUDIO, false, items)
             }
             return CompositionPlan(out, duration)

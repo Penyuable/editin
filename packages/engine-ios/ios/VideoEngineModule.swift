@@ -42,6 +42,9 @@ public class VideoEngineModule: Module {
     Function("resetStats") { self.engine.resetStats() }
     // iOS crashes are collected by the system / Sentry; no on-device report yet.
     Function("takeLastCrash") { () -> String? in nil }
+    // Android releases its decoders here; the iOS player is kept (AVPlayer frees them itself).
+    Function("unload") { self.engine.pause() }
+    Function("refreshPreview") { }
 
     View(VideoEngineView.self) {}
 

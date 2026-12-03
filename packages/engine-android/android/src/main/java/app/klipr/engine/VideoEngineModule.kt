@@ -2,6 +2,7 @@ package app.klipr.engine
 
 import androidx.media3.common.util.UnstableApi
 import app.klipr.engine.media.MediaTools
+import app.klipr.engine.media.UnsupportedMediaException
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.modules.Module
@@ -42,7 +43,8 @@ class VideoEngineModule : Module() {
             try {
                 promise.resolve(withContext(Dispatchers.IO) { block() })
             } catch (e: Exception) {
-                promise.reject(EngineException(code, e.message ?: code, e))
+                val c = if (e is UnsupportedMediaException) "E_UNSUPPORTED_FORMAT" else code
+                promise.reject(EngineException(c, e.message ?: c, e))
             }
         }
     }
@@ -57,10 +59,12 @@ class VideoEngineModule : Module() {
         AsyncFunction("applyPatches") { patchesJson: String, resolvedJson: String, promise: Promise ->
             io(promise, "E_PROJECT_INVALID") { engine().applyPatches(patchesJson, resolvedJson); null }
         }
+        Function("unload") { engine?.unload(); Unit }
         Function("play") { engine().play(); Unit }
         Function("pause") { engine().pause(); Unit }
         Function("seek") { time: Double, exact: Boolean -> engine().seek(time, exact); Unit }
         Function("setPreviewQuality") { q: String -> engine().setPreviewQuality(q); Unit }
+        Function("refreshPreview") { engine?.refreshPreview(); Unit }
         Function("setCompareSplit") { clipId: String, x: Double -> engine().setCompareSplit(clipId, x); Unit }
 
         AsyncFunction("export") { options: Map<String, Any?>, promise: Promise ->
@@ -99,6 +103,12 @@ class VideoEngineModule : Module() {
         }
         AsyncFunction("hashFile") { uri: String, promise: Promise -> io(promise, "E_IO") { tools.hash(uri) } }
         AsyncFunction("copyFile") { uri: String, destPath: String, promise: Promise -> io(promise, "E_IO") { tools.copy(uri, destPath); null } }
+        AsyncFunction("importFile") { uri: String, dirPath: String, ext: String, promise: Promise ->
+            io(promise, "E_IO") {
+                val (hash, fileUri) = tools.importInto(uri, dirPath, ext)
+                mapOf("hash" to hash, "uri" to fileUri)
+            }
+        }
         AsyncFunction("createProxy") { uri: String, id: String, promise: Promise ->
             scope.launch {
                 try {
