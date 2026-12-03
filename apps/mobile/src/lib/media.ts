@@ -3,6 +3,7 @@ import { LIMITS, newId, timeline, type Media } from '@klipr/project-model';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
+import i18n from './i18n';
 import { reportError } from './sentry';
 import { useEditor } from './engine';
 
@@ -39,21 +40,36 @@ export function extensionFor(fileName: string | null | undefined, mimeType: stri
 
 async function toMedia(uri: string, fileName: string | null | undefined, mimeType: string | null | undefined): Promise<Media> {
   const ext = extensionFor(fileName, mimeType);
-  const hash = await VideoEngine.hashFile(uri);
-  const dest = new File(mediaDir(), `${hash.slice(7, 39)}.${ext}`);
-  // Native copy handles file:// and content:// URIs alike (picker results vary by device).
-  if (!dest.exists) await VideoEngine.copyFile(uri, dest.uri);
-  const info = await VideoEngine.probeMedia(dest.uri);
+  // Probe the source first: media this device cannot decode is rejected before anything is
+  // copied (the native probe also checks that a decoder exists for the codec and size).
+  const info = await VideoEngine.probeMedia(uri);
+  let hash: string;
+  let localUri: string;
+  if (VideoEngine.importFile) {
+    // One pass: copy + hash together (native, off the JS thread).
+    ({ hash, uri: localUri } = await VideoEngine.importFile(uri, mediaDir().uri, ext));
+  } else {
+    hash = await VideoEngine.hashFile(uri);
+    const dest = new File(mediaDir(), `${hash.slice(7, 39)}.${ext}`);
+    // Native copy handles file:// and content:// URIs alike (picker results vary by device).
+    if (!dest.exists) await VideoEngine.copyFile(uri, dest.uri);
+    localUri = dest.uri;
+  }
   return {
-    id: newId('med'), kind: info.kind, localUri: dest.uri, hash, duration: info.duration,
+    id: newId('med'), kind: info.kind, localUri, hash, duration: info.duration,
     width: info.width, height: info.height, fps: info.fps, hasAudio: info.hasAudio,
   };
 }
 
 export type ImportResult = { added: number; failed: string[] };
 
-function errorText(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
+/** User-facing reason; unsupported formats get a translated explanation plus the detail. */
+export function errorText(e: unknown): string {
+  const msg = e instanceof Error ? e.message : String(e);
+  if (typeof e === 'object' && e !== null && (e as { code?: unknown }).code === 'E_UNSUPPORTED_FORMAT') {
+    return `${i18n.t('editor.unsupportedFormat')} (${msg})`;
+  }
+  return msg;
 }
 
 /**

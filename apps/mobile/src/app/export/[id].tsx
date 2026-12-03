@@ -1,5 +1,5 @@
 import { VideoEngine } from '@klipr/engine-js';
-import { Paths } from 'expo-file-system';
+import { File, Paths } from 'expo-file-system';
 import { Asset, requestPermissionsAsync } from 'expo-media-library';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
@@ -9,6 +9,7 @@ import { Text, View } from 'react-native';
 import { useSession } from '../../lib/auth';
 import { useEditor } from '../../lib/engine';
 import { exportSize } from '../../lib/exportSize';
+import { cleanStaleExports } from '../../lib/storage/exports';
 import { projectDuration } from '@klipr/project-model';
 import { reportError } from '../../lib/sentry';
 import { Button, Segmented } from '../../ui/controls';
@@ -30,6 +31,7 @@ export default function ExportScreen() {
 
   useEffect(() => {
     const sub = VideoEngine.addListener('onProgress', (e) => e.kind === 'export' && setProgress(e.progress));
+    cleanStaleExports();
     return () => sub.remove();
   }, []);
 
@@ -61,11 +63,20 @@ export default function ExportScreen() {
       } catch (e) {
         reportError(e, { op: 'export.saveToGallery' });
       }
+      // The gallery holds its own copy now; the cache copy would only take storage.
+      if (saved) {
+        try {
+          new File(result.uri).delete();
+        } catch (e) {
+          reportError(e, { op: 'export.cleanup' });
+        }
+      }
       setStatus(saved ? t('export.done') : t('export.savedNoGallery'));
       await Notifications.scheduleNotificationAsync({ content: { title: t('export.notificationTitle'), body: t('export.notificationBody') }, trigger: null }).catch(() => undefined);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      if (!msg.includes('cancel')) {
+      const cancelled = (e as { code?: unknown } | null)?.code === 'E_EXPORT_CANCELLED' || msg.includes('cancel');
+      if (!cancelled) {
         setStatus(t('export.failed', { msg }));
         reportError(e, { op: 'export' });
       }

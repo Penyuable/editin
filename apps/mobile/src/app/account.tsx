@@ -19,7 +19,6 @@ async function deviceId(): Promise<string> {
   return id;
 }
 
-/** Account (F-15, TUGAS 6.1): email, Google and Apple sign-in; Pro status from the server. */
 export default function Account() {
   const { t } = useTranslation();
   const me = useSession((s) => s.me);

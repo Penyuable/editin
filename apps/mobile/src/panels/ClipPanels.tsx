@@ -31,10 +31,18 @@ const EASES: { value: string; ease: Ease }[] = [
   { value: 'bezier', ease: { bezier: [0.68, -0.55, 0.27, 1.55] } },
 ];
 
+/**
+ * Playhead for panel values: exact while paused (keyframe editing), but only 4 steps per second
+ * while playing, so the panels do not re-render on every playback time update.
+ */
+function usePanelPlayhead(): number {
+  return useEditor((s) => (s.playing ? Math.floor(s.playhead * 4) / 4 : s.playhead));
+}
+
 /** Keyframe-aware control for one animatable number (F-05). */
 function AnimSlider(props: { clip: Clip; path: ParamPath; label: string; anim: Animatable<number>; min: number; max: number; def: number }) {
   const { t } = useTranslation();
-  const playhead = useEditor((s) => s.playhead);
+  const playhead = usePanelPlayhead();
   const run = useEditor((s) => s.run);
   const endGesture = useEditor((s) => s.endGesture);
   const local = Math.min(clipEnd(props.clip) - props.clip.start, Math.max(0, playhead - props.clip.start));
@@ -61,7 +69,7 @@ export function EditPanel({ clip }: { clip: Clip }) {
   const { t } = useTranslation();
   const run = useEditor((s) => s.run);
   const endGesture = useEditor((s) => s.endGesture);
-  const playhead = useEditor((s) => s.playhead);
+  const playhead = usePanelPlayhead();
   const local = Math.max(0, playhead - clip.start);
   const tr = clip.kind !== 'audio' ? clip.transform : null;
   return (

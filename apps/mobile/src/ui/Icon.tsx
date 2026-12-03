@@ -1,5 +1,7 @@
-import { Canvas, Group, Path } from '@shopify/react-native-skia';
-import { View } from 'react-native';
+import { Skia } from '@shopify/react-native-skia';
+import { useMemo } from 'react';
+import { Image, PixelRatio, View } from 'react-native';
+import { reportError } from '../lib/sentry';
 
 /** 24×24 vector glyphs drawn with Skia (no icon font or extra dependency needed). */
 const GLYPHS = {
@@ -18,15 +20,48 @@ const GLYPHS = {
 
 export type IconName = keyof typeof GLYPHS;
 
+// Rendered glyphs as PNG data URIs, keyed by name, pixel size and color. Icons are static, so each
+// variant is drawn once on a CPU raster surface. A Skia <Canvas> per icon would give every icon its
+// own TextureView and GL surface: the editor had ~20 of them, and recreating them all on the main
+// thread when returning to the editor froze the UI for seconds on slower GPUs.
+const rendered = new Map<string, string | null>();
+
+function glyphUri(name: IconName, px: number, color: string): string | null {
+  const key = `${name}|${px}|${color}`;
+  const hit = rendered.get(key);
+  if (hit !== undefined) return hit;
+  let uri: string | null = null;
+  try {
+    const surface = Skia.Surface.Make(px, px);
+    const path = Skia.Path.MakeFromSVGString(GLYPHS[name]);
+    if (surface && path) {
+      const paint = Skia.Paint();
+      paint.setAntiAlias(true);
+      paint.setColor(Skia.Color(color));
+      const canvas = surface.getCanvas();
+      canvas.scale(px / 24, px / 24);
+      canvas.drawPath(path, paint);
+      surface.flush();
+      const image = surface.makeImageSnapshot();
+      uri = `data:image/png;base64,${image.encodeToBase64()}`;
+      image.dispose();
+    }
+    path?.dispose();
+    surface?.dispose();
+  } catch (e) {
+    reportError(e, { op: 'icon.render', icon: name });
+  }
+  rendered.set(key, uri);
+  return uri;
+}
+
 export function Icon(props: { name: IconName; size?: number; color: string }) {
   const size = props.size ?? 20;
+  const px = Math.max(1, Math.round(PixelRatio.getPixelSizeForLayoutSize(size)));
+  const uri = useMemo(() => glyphUri(props.name, px, props.color), [props.name, px, props.color]);
   return (
     <View style={{ width: size, height: size }} pointerEvents="none">
-      <Canvas style={{ width: size, height: size }}>
-        <Group transform={[{ scale: size / 24 }]}>
-          <Path path={GLYPHS[props.name]} color={props.color} />
-        </Group>
-      </Canvas>
+      {uri ? <Image source={{ uri }} style={{ width: size, height: size }} fadeDuration={0} accessible={false} /> : null}
     </View>
   );
 }

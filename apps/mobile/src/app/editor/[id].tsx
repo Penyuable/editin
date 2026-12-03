@@ -4,11 +4,13 @@ import { AudioModule, RecordingPresets, useAudioRecorder } from 'expo-audio';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useEditor } from '../../lib/engine';
-import { addVoiceOver, importAudio, importFromGallery, MAIN_VIDEO_TRACK } from '../../lib/media';
-import { readProject } from '../../lib/storage/projects';
+import i18n from '../../lib/i18n';
+import { addVoiceOver, errorText, importAudio, importFromGallery, MAIN_VIDEO_TRACK } from '../../lib/media';
+import { reportError } from '../../lib/sentry';
+import { flushSaves, readProject } from '../../lib/storage/projects';
 import { AudioPanel, EditPanel, EffectsPanel, TextPanel, TransitionsPanel } from '../../panels/ClipPanels';
 import { GradePanel } from '../../panels/GradePanel';
 import { Timeline, timelineHeight } from '../../timeline/Timeline';
@@ -23,7 +25,8 @@ export default function Editor() {
   const { t } = useTranslation();
   const doc = useEditor((s) => s.doc);
   const selectedId = useEditor((s) => s.selectedClipId);
-  const playhead = useEditor((s) => s.playhead);
+  // The playhead changes on every engine time update; only TimeLabel and the timeline's
+  // UI-thread layer follow it. Handlers read the current value from the store.
   const playing = useEditor((s) => s.playing);
   const store = useEditor.getState();
   const [panel, setPanel] = useState<Panel>('edit');
@@ -32,22 +35,45 @@ export default function Editor() {
   const [recording, setRecording] = useState(false);
   const { height: screenH } = useWindowDimensions();
   const [rootH, setRootH] = useState(0);
+  const [previewError, setPreviewError] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
-    void readProject(id).then((p) => alive && useEditor.getState().open(p));
+    readProject(id)
+      .then((p) => alive && useEditor.getState().open(p))
+      .catch((e: unknown) => {
+        reportError(e, { op: 'editor.open' });
+        if (alive) Alert.alert(i18n.t('crash.screenTitle'), errorText(e), [{ text: i18n.t('common.ok'), onPress: () => router.back() }]);
+      });
     const subs = [
       VideoEngine.addListener('onTimeUpdate', (e) => useEditor.getState().setPlayhead(e.time)),
-      VideoEngine.addListener('onStateChange', (e) => useEditor.getState().setPlaying(e.state === 'playing')),
+      VideoEngine.addListener('onStateChange', (e) => {
+        useEditor.getState().setPlaying(e.state === 'playing');
+        if (e.state === 'playing') setPreviewError(null);
+      }),
+      // Preview errors are shown on the preview with a retry, not as a blocking dialog; export
+      // errors are handled by the export screen.
       VideoEngine.addListener('onError', (e) => {
-        if (e.code !== 'E_EXPORT_CANCELLED') Alert.alert(e.code, e.message);
+        if (e.code.startsWith('E_EXPORT')) return;
+        useEditor.getState().setPlaying(false);
+        setPreviewError(`${e.code}: ${e.message}`);
+      }),
+      // Leaving the app (home, another app, screen off) pauses playback and writes pending saves.
+      AppState.addEventListener('change', (st) => {
+        if (st !== 'active') {
+          VideoEngine.pause();
+          void flushSaves();
+        }
       }),
     ];
     return () => {
       alive = false;
       subs.forEach((s) => s.remove());
       VideoEngine.pause();
+      // Frees the preview player's decoders/GL while other screens are shown.
+      VideoEngine.unload();
       useEditor.getState().close();
+      void flushSaves();
     };
   }, [id]);
 
@@ -69,6 +95,7 @@ export default function Editor() {
 
   const split = () => {
     if (!selected) return;
+    const playhead = useEditor.getState().playhead;
     if (playhead <= selected.start || playhead >= clipEnd(selected)) {
       Alert.alert(t('editor.playheadOutside'));
       return;
@@ -76,13 +103,13 @@ export default function Editor() {
     store.run('split', (d) => timeline.splitClip(d, selected.id, playhead));
   };
 
-  const showFailure = (e: unknown) => Alert.alert(t('editor.importFailed'), e instanceof Error ? e.message : String(e));
+  const showFailure = (e: unknown) => Alert.alert(t('editor.importFailed'), errorText(e));
 
   const doImport = async (trackId = MAIN_VIDEO_TRACK) => {
     if (importing) return;
     setImporting(t('editor.importing', { done: 0, total: '…' }));
     try {
-      const r = await importFromGallery((done, total) => setImporting(t('editor.importing', { done, total })), trackId, playhead);
+      const r = await importFromGallery((done, total) => setImporting(t('editor.importing', { done, total })), trackId, useEditor.getState().playhead);
       if (r.failed.length > 0) Alert.alert(t('editor.importFailed'), r.failed.slice(0, 5).join('\n'));
     } catch (e) {
       showFailure(e);
@@ -95,7 +122,7 @@ export default function Editor() {
     if (importing) return;
     setImporting(t('editor.importing', { done: 0, total: 1 }));
     try {
-      await importAudio(trackId, playhead, 'music');
+      await importAudio(trackId, useEditor.getState().playhead, 'music');
     } catch (e) {
       showFailure(e);
     } finally {
@@ -104,7 +131,7 @@ export default function Editor() {
   };
 
   const addText = (trackId = 'trk_t1') => {
-    const cid = store.run('add text', (d) => timeline.insertTextClip(d, trackId, playhead, 'Klipr'));
+    const cid = store.run('add text', (d) => timeline.insertTextClip(d, trackId, useEditor.getState().playhead, 'Klipr'));
     if (cid) {
       store.select(cid);
       setPanel('text');
@@ -133,7 +160,7 @@ export default function Editor() {
       } else {
         await recorder.stop();
         setRecording(false);
-        if (recorder.uri) await addVoiceOver(recorder.uri, 'trk_a2', playhead);
+        if (recorder.uri) await addVoiceOver(recorder.uri, 'trk_a2', useEditor.getState().playhead);
       }
     } catch (e) {
       setRecording(false);
@@ -187,12 +214,26 @@ export default function Editor() {
             <Text style={{ color: colors.text }}>{importing}</Text>
           </View>
         ) : null}
+        {previewError && !empty ? (
+          <View style={{ position: 'absolute', left: space.md, right: space.md, bottom: space.sm, flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: colors.surface2, padding: space.sm, borderRadius: 8 }} testID="preview-error">
+            <Text style={{ color: colors.text, flex: 1, fontSize: font.sm }} numberOfLines={3}>{t('editor.previewError', { msg: previewError })}</Text>
+            <Pressable
+              onPress={() => {
+                setPreviewError(null);
+                VideoEngine.refreshPreview();
+              }}
+              accessibilityRole="button"
+              testID="preview-retry"
+              style={({ pressed }) => ({ paddingHorizontal: space.md, height: 36, justifyContent: 'center', borderRadius: 18, backgroundColor: colors.accent, opacity: pressed ? 0.7 : 1 })}
+            >
+              <Text style={{ color: colors.accentText, fontWeight: '700' }}>{t('editor.previewRetry')}</Text>
+            </Pressable>
+          </View>
+        ) : null}
       </View>
 
       <Row style={{ height: TRANSPORT_H, justifyContent: 'center' }}>
-        <Text style={{ color: colors.textDim, fontVariant: ['tabular-nums'] }}>
-          {playhead.toFixed(2)} / {projectDuration(project).toFixed(2)}s
-        </Text>
+        <TimeLabel duration={projectDuration(project)} />
         <Pressable
           onPress={() => (playing ? VideoEngine.pause() : VideoEngine.play())}
           accessibilityRole="button"
@@ -207,7 +248,6 @@ export default function Editor() {
 
       <Timeline
         project={project}
-        playhead={playhead}
         selectedId={selectedId}
         onSeek={seek}
         onSelect={store.select}
@@ -238,7 +278,7 @@ export default function Editor() {
           <Text style={{ color: colors.textDim, textAlign: 'center', marginTop: space.lg }}>{t('editor.noSelection')}</Text>
         ) : (
           <>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginBottom: space.sm }} contentContainerStyle={{ gap: 2 }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0, marginBottom: space.sm }} contentContainerStyle={{ gap: 2 }}>
               {(selected.kind === 'video' ? (['edit', 'color', 'effects', 'transitions', 'audio'] as Panel[]) : selected.kind === 'text' ? (['text', 'edit'] as Panel[]) : (['audio', 'edit'] as Panel[])).map((p) => (
                 <IconButton key={p} label={t(`editor.${p}`)} glyph="•" active={panel === p} onPress={() => setPanel(p)} testID={`panel-${p}`} />
               ))}
@@ -262,6 +302,16 @@ const TRANSPORT_H = 48;
 const TOOLBAR_H = 64;
 const PREVIEW_MIN = 150;
 const PANEL_MIN = 150;
+
+/** The only part of the editor screen that re-renders on playback time updates. */
+function TimeLabel({ duration }: { duration: number }) {
+  const playhead = useEditor((s) => s.playhead);
+  return (
+    <Text style={{ color: colors.textDim, fontVariant: ['tabular-nums'] }}>
+      {playhead.toFixed(2)} / {duration.toFixed(2)}s
+    </Text>
+  );
+}
 
 function safeFind(p: Parameters<typeof findClip>[0], id: string): Clip | null {
   try {
