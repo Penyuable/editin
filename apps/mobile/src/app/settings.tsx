@@ -2,7 +2,7 @@ import { VideoEngine, type PreviewQuality } from '@klipr/engine-js';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Text, View } from 'react-native';
+import { ScrollView, Text } from 'react-native';
 import { config } from '../lib/config';
 import { Sentry } from '../lib/sentry';
 import { kvGet, kvSet } from '../lib/storage/db';
@@ -16,7 +16,7 @@ export default function Settings() {
     void kvGet('preview.quality').then((q) => q && setQuality(q as PreviewQuality));
   }, []);
   return (
-    <View style={{ flex: 1, padding: space.lg, gap: space.md }}>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: space.lg, gap: space.md }} keyboardShouldPersistTaps="handled">
       <Text style={{ color: colors.text, fontSize: font.xl, fontWeight: '700' }}>{t('settings.title')}</Text>
       <Text style={{ color: colors.textDim }}>{t('settings.previewQuality')}</Text>
       <Segmented<PreviewQuality>
@@ -34,6 +34,6 @@ export default function Settings() {
       {config.appEnv !== 'production' && (
         <Button label={t('settings.sentryTest')} onPress={() => Sentry.captureException(new Error('Klipr test error (app)'))} testID="sentry-test" />
       )}
-    </View>
+    </ScrollView>
   );
 }

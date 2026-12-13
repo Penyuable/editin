@@ -36,6 +36,8 @@ export function IconButton(props: {
   glyph?: string;
   /** Highlighted (accent) button for the primary actions, e.g. adding media. */
   primary?: boolean;
+  /** Icon-only, 40dp wide button for tight rows such as the editor header. */
+  compact?: boolean;
   onPress: () => void;
   disabled?: boolean;
   active?: boolean;
@@ -52,13 +54,14 @@ export function IconButton(props: {
       hitSlop={6}
       style={({ pressed }) => [
         styles.icon,
+        props.compact && styles.iconCompact,
         props.active && { backgroundColor: colors.surface2 },
         props.primary && { backgroundColor: colors.accent },
         (pressed || props.disabled) && { opacity: 0.4 },
       ]}
     >
       {props.icon ? <Icon name={props.icon} size={20} color={fg} /> : <Text style={[styles.iconGlyph, { color: fg }]}>{props.glyph}</Text>}
-      <Text style={[styles.iconLabel, props.primary && { color: colors.accentText, fontWeight: '700' }]} numberOfLines={1}>{props.label}</Text>
+      {!props.compact && <Text style={[styles.iconLabel, props.primary && { color: colors.accentText, fontWeight: '700' }]} numberOfLines={1}>{props.label}</Text>}
     </Pressable>
   );
 }
@@ -179,6 +182,7 @@ const styles = StyleSheet.create({
   button: { minHeight: TOUCH, paddingHorizontal: space.lg, borderRadius: 10, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
   buttonText: { color: colors.text, fontSize: font.md, fontWeight: '600' },
   icon: { minWidth: TOUCH + 12, minHeight: TOUCH + 8, alignItems: 'center', justifyContent: 'center', borderRadius: 10, paddingHorizontal: 4 },
+  iconCompact: { width: 40, minWidth: 40, minHeight: 40, paddingHorizontal: 0 },
   iconGlyph: { color: colors.text, fontSize: 18 },
   iconLabel: { color: colors.textDim, fontSize: 10, marginTop: 2 },
   segmented: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: 10, padding: 3 },

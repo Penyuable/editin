@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { useSession } from '../lib/auth';
 import { buy, PRODUCT_IDS, restorePurchases, type StoreProduct } from '../lib/billing';
 import { reportError } from '../lib/sentry';
@@ -23,10 +23,10 @@ export default function Paywall() {
 
   if (!me) {
     return (
-      <View style={{ flex: 1, padding: space.lg, gap: space.md }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: space.lg, gap: space.md }}>
         <Text style={{ color: colors.text, fontSize: font.xl, fontWeight: '700' }}>{t('paywall.title')}</Text>
         <Button label={t('account.login')} kind="primary" onPress={() => router.replace('/account')} />
-      </View>
+      </ScrollView>
     );
   }
   const purchase = async (id: string) => {
@@ -43,7 +43,7 @@ export default function Paywall() {
     }
   };
   return (
-    <View style={{ flex: 1, padding: space.lg, gap: space.md }}>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: space.lg, gap: space.md }}>
       <Text style={{ color: colors.text, fontSize: font.xl, fontWeight: '700' }}>{t('paywall.title')}</Text>
       <Text style={{ color: colors.textDim }}>{t('paywall.benefits')}</Text>
       {products.map((p) => (
@@ -57,6 +57,6 @@ export default function Paywall() {
         </View>
       )}
       {error && <Text style={{ color: colors.danger }}>{error}</Text>}
-    </View>
+    </ScrollView>
   );
 }

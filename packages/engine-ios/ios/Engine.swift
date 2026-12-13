@@ -121,7 +121,12 @@ final class Engine: NSObject {
         self.output = out
         self.player.replaceCurrentItem(with: item)
         await self.player.seek(to: pos, toleranceBefore: .zero, toleranceAfter: .zero)
-        if wasPlaying { self.player.play() }
+        if wasPlaying {
+          self.player.play()
+        } else {
+          // A successful rebuild clears a previous preview error in the UI.
+          self.emit("onStateChange", ["state": "paused"])
+        }
       } catch {
         self.emit("onError", ["code": (error as? EngineError)?.code ?? "E_PROJECT_INVALID", "message": "\(error)", "recoverable": true])
       }

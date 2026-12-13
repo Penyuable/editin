@@ -4,7 +4,7 @@ import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Platform, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, ScrollView, Text, TextInput } from 'react-native';
 import { AuthError, deleteAccount, login, loginWithApple, loginWithGoogle, logout, register, useSession } from '../lib/auth';
 import { config } from '../lib/config';
 import { kvGet, kvSet } from '../lib/storage/db';
@@ -65,7 +65,7 @@ export default function Account() {
 
   if (me) {
     return (
-      <View style={{ flex: 1, padding: space.lg, gap: space.md }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: space.lg, gap: space.md }} keyboardShouldPersistTaps="handled">
         <Text style={{ color: colors.text, fontSize: font.xl, fontWeight: '700' }}>{me.name || t('account.title')}</Text>
         <Text style={{ color: colors.textDim }}>{me.pro ? t('account.pro') : t('account.free')}</Text>
         {!me.pro && <Button label={t('account.upgrade')} kind="primary" onPress={() => router.push('/paywall')} />}
@@ -82,12 +82,12 @@ export default function Account() {
           testID="delete-account"
         />
         {error && <Text style={{ color: colors.danger }}>{error}</Text>}
-      </View>
+      </ScrollView>
     );
   }
 
   return (
-    <View style={{ flex: 1, padding: space.lg, gap: space.md }}>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: space.lg, gap: space.md }} keyboardShouldPersistTaps="handled">
       <Text style={{ color: colors.text, fontSize: font.xl, fontWeight: '700' }}>{t('account.title')}</Text>
       <TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" placeholder={t('account.email')} placeholderTextColor={colors.textDim}
         style={{ minHeight: 44, color: colors.text, backgroundColor: colors.surface, borderRadius: 8, paddingHorizontal: space.md }} accessibilityLabel={t('account.email')} />
@@ -100,6 +100,6 @@ export default function Account() {
       </Row>
       <Button label={t('account.google')} disabled={busy} onPress={() => void google()} />
       {Platform.OS === 'ios' && <Button label={t('account.apple')} disabled={busy} onPress={() => void apple()} />}
-    </View>
+    </ScrollView>
   );
 }

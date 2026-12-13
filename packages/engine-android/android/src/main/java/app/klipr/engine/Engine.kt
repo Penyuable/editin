@@ -225,7 +225,10 @@ class Engine(private val context: Context, private val events: EngineEvents) {
         val composition = try {
             factory.build(p, CompositionPlan.build(p), s, CompositionFactory.Options(size.width, size.height, p.canvas.fps, forExport = false, watermark = false))
         } catch (e: Exception) {
-            emitError("E_PROJECT_INVALID", e.message ?: "invalid project", recoverable = true)
+            // Log the real cause: an exception without a message used to reach the UI as the
+            // unhelpful "invalid project", which made device reports impossible to diagnose.
+            android.util.Log.e("KliprEngine", "preview composition failed", e)
+            emitError("E_PROJECT_INVALID", e.message ?: e.javaClass.simpleName, recoverable = true)
             return
         }
         // A CompositionPlayer using MultipleInputVideoGraph cannot take a second composition once
@@ -249,7 +252,12 @@ class Engine(private val context: Context, private val events: EngineEvents) {
             pl.setComposition(composition, pos)
             surface?.let { pl.setVideoSurface(it, surfaceSize) }
             pl.prepare()
-            if (wasPlaying) pl.play()
+            if (wasPlaying) {
+                pl.play()
+            } else {
+                // A successful rebuild clears a previous preview error in the UI.
+                events.emit("onStateChange", mapOf("state" to "paused"))
+            }
         } catch (e: Exception) {
             // A preview problem must never close the app: report it and keep the editor usable.
             android.util.Log.e("KliprEngine", "preview setup failed", e)

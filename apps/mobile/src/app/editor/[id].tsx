@@ -49,7 +49,8 @@ export default function Editor() {
       VideoEngine.addListener('onTimeUpdate', (e) => useEditor.getState().setPlayhead(e.time)),
       VideoEngine.addListener('onStateChange', (e) => {
         useEditor.getState().setPlaying(e.state === 'playing');
-        if (e.state === 'playing') setPreviewError(null);
+        // "paused" is also emitted after a successful rebuild, which clears a stale error banner.
+        if (e.state === 'playing' || e.state === 'paused') setPreviewError(null);
       }),
       // Preview errors are shown on the preview with a retry, not as a blocking dialog; export
       // errors are handled by the export screen.
@@ -168,28 +169,30 @@ export default function Editor() {
     }
   };
 
-  // Fixed rows never shrink; the preview gets what is left after keeping room for the panel, so
-  // the toolbar (add video/audio) stays visible on every screen size and font scale.
+  // Vertical space left for the preview and the property panel after the fixed rows. On short
+  // screens the preview yields first (it can be small) so the panel never collapses to nothing.
   const usable = rootH || screenH;
   const fixed = HEADER_H + TRANSPORT_H + timelineHeight(project) + TOOLBAR_H;
-  const previewH = Math.round(Math.max(PREVIEW_MIN, Math.min(usable * 0.4, usable - fixed - PANEL_MIN)));
+  const room = Math.max(0, usable - fixed);
+  const panelFloor = Math.min(PANEL_MIN, Math.round(room * 0.45));
+  const previewH = Math.round(Math.max(PREVIEW_MIN, Math.min(usable * 0.4, room - panelFloor)));
   const empty = projectDuration(project) <= 0;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={{ flex: 1 }} onLayout={(e) => setRootH(Math.round(e.nativeEvent.layout.height))}>
       <Row style={{ height: HEADER_H, paddingHorizontal: space.md, justifyContent: 'space-between' }}>
-        <IconButton label="Back" glyph="‹" onPress={() => router.back()} />
+        <IconButton label="Back" glyph="‹" compact onPress={() => router.back()} />
         <TextInput
           value={project.name}
           onChangeText={(name) => store.run('rename', (d) => timeline.renameProject(d, name), { coalesceKey: 'rename' })}
           onBlur={store.endGesture}
-          style={{ flex: 1, color: colors.text, fontWeight: '600', textAlign: 'center' }}
+          style={{ flex: 1, marginHorizontal: space.sm, color: colors.text, fontWeight: '600', textAlign: 'center' }}
           accessibilityLabel="project name"
         />
-        <IconButton label={t('editor.undo')} glyph="↶" disabled={!store.canUndo()} onPress={store.undo} testID="undo" />
-        <IconButton label={t('editor.redo')} glyph="↷" disabled={!store.canRedo()} onPress={store.redo} testID="redo" />
-        <IconButton label={t('editor.export')} glyph="⇪" onPress={() => router.push(`/export/${project.id}`)} testID="export" />
+        <IconButton compact label={t('editor.undo')} glyph="↶" disabled={!store.canUndo()} onPress={store.undo} testID="undo" />
+        <IconButton compact label={t('editor.redo')} glyph="↷" disabled={!store.canRedo()} onPress={store.redo} testID="redo" />
+        <IconButton compact label={t('editor.export')} glyph="⇪" onPress={() => router.push(`/export/${project.id}`)} testID="export" />
       </Row>
 
       <View style={{ height: previewH, backgroundColor: '#000' }}>
@@ -210,8 +213,8 @@ export default function Editor() {
           </View>
         ) : null}
         {importing ? (
-          <View style={{ position: 'absolute', bottom: 8, alignSelf: 'center', backgroundColor: colors.surface2, padding: 8, borderRadius: 8 }}>
-            <Text style={{ color: colors.text }}>{importing}</Text>
+          <View style={{ position: 'absolute', top: 8, alignSelf: 'center', maxWidth: '90%', backgroundColor: colors.surface2, padding: 8, borderRadius: 8 }}>
+            <Text style={{ color: colors.text }} numberOfLines={2}>{importing}</Text>
           </View>
         ) : null}
         {previewError && !empty ? (
@@ -273,14 +276,23 @@ export default function Editor() {
         <IconButton icon="delete" label={t('editor.delete')} disabled={!selected} onPress={() => { if (selected) { store.run('delete', (d) => timeline.removeClip(d, selected.id)); store.select(null); } }} />
       </ScrollView>
 
-      <View style={{ flex: 1, minHeight: 0, paddingHorizontal: space.md, paddingTop: space.sm, borderTopWidth: 1, borderColor: colors.border }}>
+      <View style={{ flex: 1, minHeight: 0, overflow: 'hidden', paddingHorizontal: space.md, paddingTop: space.sm, borderTopWidth: 1, borderColor: colors.border }}>
         {!selected ? (
           <Text style={{ color: colors.textDim, textAlign: 'center', marginTop: space.lg }}>{t('editor.noSelection')}</Text>
         ) : (
           <>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0, marginBottom: space.sm }} contentContainerStyle={{ gap: 2 }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0, marginBottom: space.sm }} contentContainerStyle={{ gap: space.sm }}>
               {(selected.kind === 'video' ? (['edit', 'color', 'effects', 'transitions', 'audio'] as Panel[]) : selected.kind === 'text' ? (['text', 'edit'] as Panel[]) : (['audio', 'edit'] as Panel[])).map((p) => (
-                <IconButton key={p} label={t(`editor.${p}`)} glyph="•" active={panel === p} onPress={() => setPanel(p)} testID={`panel-${p}`} />
+                <Pressable
+                  key={p}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: panel === p }}
+                  onPress={() => setPanel(p)}
+                  testID={`panel-${p}`}
+                  style={({ pressed }) => ({ height: 36, paddingHorizontal: space.md, justifyContent: 'center', borderRadius: 18, backgroundColor: panel === p ? colors.surface2 : colors.surface, opacity: pressed ? 0.7 : 1 })}
+                >
+                  <Text style={{ color: panel === p ? colors.text : colors.textDim, fontSize: font.sm, fontWeight: '600' }}>{t(`editor.${p}`)}</Text>
+                </Pressable>
               ))}
             </ScrollView>
             {panel === 'color' && selected.kind === 'video' && <GradePanel clip={selected} />}
@@ -300,7 +312,7 @@ export default function Editor() {
 const HEADER_H = 56;
 const TRANSPORT_H = 48;
 const TOOLBAR_H = 64;
-const PREVIEW_MIN = 150;
+const PREVIEW_MIN = 72;
 const PANEL_MIN = 150;
 
 /** The only part of the editor screen that re-renders on playback time updates. */

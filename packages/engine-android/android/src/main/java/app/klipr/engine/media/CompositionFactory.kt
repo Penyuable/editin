@@ -84,8 +84,11 @@ class CompositionFactory(private val context: Context, private val fonts: FontRe
     private fun videoSequence(project: EngineProject, seq: PlanSequence, state: EngineState, o: Options): EditedMediaItemSequence {
         val hasAudio = !seq.muted && seq.items.any { it is PlanItem.ClipItem && !it.isImage && project.media[it.mediaId]?.hasAudio == true }
         val types = if (hasAudio) setOf(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO) else setOf(C.TRACK_TYPE_VIDEO)
+        // A sequence built with explicit track types already computes its forceAudioTrack flag from
+        // them; experimentalSetForceAudioTrack() is only legal on a sequence built without types and
+        // throws IllegalStateException (no message) on this one, which used to stop every preview
+        // that contained an audible video clip with "E_PROJECT_INVALID: invalid project".
         val b = EditedMediaItemSequence.Builder(types)
-        if (hasAudio) b.experimentalSetForceAudioTrack(true)
         for (item in seq.items) {
             when (item) {
                 is PlanItem.Filler -> b.addItem(filler(item.duration, 0x00000000, o))

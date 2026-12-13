@@ -202,7 +202,7 @@ export function AudioPanel({ clip }: { clip: VideoClip | AudioClip }) {
   const endGesture = useEditor((s) => s.endGesture);
   const max = (clipEnd(clip) - clip.start) / 2;
   return (
-    <View style={{ gap: space.sm }}>
+    <ScrollView contentContainerStyle={{ gap: space.sm, paddingBottom: space.xl }}>
       <Slider label="Volume" value={clip.volume * 100} min={0} max={200} step={1} defaultValue={100} format={(v) => `${v.toFixed(0)}%`}
         onChange={(v) => run('volume', (d) => timeline.setVolume(d, clip.id, v / 100), { coalesceKey: `vol:${clip.id}` })} onEnd={endGesture} />
       <Slider label="Fade in" value={clip.fadeIn} min={0} max={max} step={0.1} defaultValue={0} format={(v) => `${v.toFixed(1)}s`}
@@ -210,6 +210,6 @@ export function AudioPanel({ clip }: { clip: VideoClip | AudioClip }) {
       <Slider label="Fade out" value={clip.fadeOut} min={0} max={max} step={0.1} defaultValue={0} format={(v) => `${v.toFixed(1)}s`}
         onChange={(v) => run('fade', (d) => timeline.setFades(d, clip.id, Math.min(clip.fadeIn, max * 2 - v), v), { coalesceKey: `fade:${clip.id}` })} onEnd={endGesture} />
       <Text style={{ color: colors.textDim }}>{t('editor.audio')}</Text>
-    </View>
+    </ScrollView>
   );
 }

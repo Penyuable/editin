@@ -5,7 +5,7 @@ import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Text, View } from 'react-native';
+import { Text, View, ScrollView } from 'react-native';
 import { useSession } from '../../lib/auth';
 import { useEditor } from '../../lib/engine';
 import { exportSize } from '../../lib/exportSize';
@@ -87,7 +87,7 @@ export default function ExportScreen() {
 
   const busy = progress !== null;
   return (
-    <View style={{ flex: 1, padding: space.lg, gap: space.md }}>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: space.lg, gap: space.md }} keyboardShouldPersistTaps="handled">
       <Text style={{ color: colors.text, fontSize: font.xl, fontWeight: '700' }}>{t('export.title')}</Text>
       <Text style={{ color: colors.textDim }}>{t('export.resolution')}</Text>
       <Segmented<Res> value={res} onChange={(v) => (v === '2160' && !pro ? router.push('/paywall') : setRes(v))}
@@ -115,6 +115,6 @@ export default function ExportScreen() {
         </>
       )}
       {status && <Text style={{ color: colors.text }} testID="export-status">{status}</Text>}
-    </View>
+    </ScrollView>
   );
 }
