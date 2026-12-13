@@ -21,6 +21,8 @@ export type EditorEffects = {
   load: (project: Project) => void;
   patch: (patches: Patch[], project: Project) => void;
   save: (project: Project) => void;
+  /** Apply pending visual edits to the paused preview immediately (optional, engine only). */
+  flush?: () => void;
 };
 
 export type EditorState = {
@@ -82,6 +84,8 @@ export function createEditorStore(effects: EditorEffects) {
     endGesture: () => {
       const doc = get().doc;
       if (doc) set({ doc: sealLast(doc) });
+      // A slider/gesture just finished: show its result without waiting for the engine debounce.
+      effects.flush?.();
     },
 
     undo: () => {

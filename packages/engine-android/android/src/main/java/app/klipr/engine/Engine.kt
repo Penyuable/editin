@@ -464,6 +464,17 @@ class Engine(private val context: Context, private val events: EngineEvents) {
         if (state != null) doRebuild(lastPositionMs, false)
     }
 
+    /**
+     * Apply pending visual edits (grade, effects, transform, text) to the paused preview now
+     * instead of waiting for the rebuild debounce. Used while a slider or a preview gesture is
+     * being dragged so the result is visible before the finger stops. Playback is not interrupted.
+     */
+    fun flushPreview() = main.post {
+        val pl = player ?: return@post
+        if (pl.playWhenReady || state == null) return@post
+        rebuild(force = true)
+    }
+
     fun setCompareSplit(clipId: String, x: Double) = main.post {
         state?.compare = if (x < 0) null else clipId to x.toFloat()
         redrawPaused()

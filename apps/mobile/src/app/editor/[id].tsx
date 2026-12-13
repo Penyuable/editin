@@ -1,10 +1,10 @@
 import { VideoEngine, VideoEngineView } from '@klipr/engine-js';
-import { clipEnd, findClip, projectDuration, timeline, type Clip, type Track } from '@klipr/project-model';
+import { ASPECTS, clipEnd, findClip, projectDuration, timeline, type Aspect, type Canvas, type Clip, type Track } from '@klipr/project-model';
 import { AudioModule, RecordingPresets, useAudioRecorder } from 'expo-audio';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, AppState, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Modal, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useEditor } from '../../lib/engine';
 import i18n from '../../lib/i18n';
@@ -13,8 +13,9 @@ import { reportError } from '../../lib/sentry';
 import { flushSaves, readProject } from '../../lib/storage/projects';
 import { AudioPanel, EditPanel, EffectsPanel, TextPanel, TransitionsPanel } from '../../panels/ClipPanels';
 import { GradePanel } from '../../panels/GradePanel';
+import { PreviewGestures } from '../../preview/PreviewGestures';
 import { Timeline, timelineHeight } from '../../timeline/Timeline';
-import { IconButton, Row } from '../../ui/controls';
+import { Button, Chip, IconButton, Row } from '../../ui/controls';
 import { Icon } from '../../ui/Icon';
 import { colors, font, space } from '../../ui/theme';
 
@@ -36,6 +37,7 @@ export default function Editor() {
   const { height: screenH } = useWindowDimensions();
   const [rootH, setRootH] = useState(0);
   const [previewError, setPreviewError] = useState<string | null>(null);
+  const [previewSettings, setPreviewSettings] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -169,14 +171,31 @@ export default function Editor() {
     }
   };
 
-  // Vertical space left for the preview and the property panel after the fixed rows. On short
-  // screens the preview yields first (it can be small) so the panel never collapses to nothing.
+  // Vertical space left for the preview and the property panel after the fixed rows. The panel gets
+  // about half of what is left (the color panel's sliders used to fall below the visible area on a
+  // 6-track project); the preview keeps at least PREVIEW_MIN and at most ~42% of the screen.
   const usable = rootH || screenH;
   const fixed = HEADER_H + TRANSPORT_H + timelineHeight(project) + TOOLBAR_H;
   const room = Math.max(0, usable - fixed);
-  const panelFloor = Math.min(PANEL_MIN, Math.round(room * 0.45));
-  const previewH = Math.round(Math.max(PREVIEW_MIN, Math.min(usable * 0.4, room - panelFloor)));
+  const panelFloor = Math.max(0, Math.min(Math.max(PANEL_MIN, Math.round(room * 0.5)), room - PREVIEW_MIN));
+  const previewH = Math.round(Math.max(PREVIEW_MIN, Math.min(usable * 0.42, room - panelFloor)));
   const empty = projectDuration(project) <= 0;
+
+  const applyCanvas = (patch: Partial<Canvas>) => {
+    store.run('preview canvas', (d) => timeline.setCanvas(d, patch));
+    store.endGesture();
+  };
+
+  const resetZoom = () => {
+    if (!selected || selected.kind !== 'video') return;
+    const live = useEditor.getState();
+    const local = Math.max(0, Math.min(clipEnd(selected) - selected.start, live.playhead - selected.start));
+    live.run('reset zoom', (d) => {
+      timeline.setParam(d, selected.id, 'transform.scale', 1, local);
+      timeline.setParam(d, selected.id, 'transform.position', [0, 0], local);
+    });
+    live.endGesture();
+  };
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -197,6 +216,15 @@ export default function Editor() {
 
       <View style={{ height: previewH, backgroundColor: '#000' }}>
         <VideoEngineView style={{ flex: 1 }} />
+        {selected?.kind === 'video' ? <PreviewGestures clipId={selected.id} canvas={project.canvas} /> : null}
+        <IconButton
+          compact
+          icon="crop"
+          label={t('preview.customize')}
+          onPress={() => setPreviewSettings(true)}
+          testID="preview-settings"
+          style={{ position: 'absolute', top: 6, right: 6, backgroundColor: 'rgba(0,0,0,0.5)' }}
+        />
         {empty && !importing ? (
           <View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center' }} pointerEvents="box-none">
             <Pressable
@@ -213,7 +241,7 @@ export default function Editor() {
           </View>
         ) : null}
         {importing ? (
-          <View style={{ position: 'absolute', top: 8, alignSelf: 'center', maxWidth: '90%', backgroundColor: colors.surface2, padding: 8, borderRadius: 8 }}>
+          <View style={{ position: 'absolute', top: 8, alignSelf: 'center', maxWidth: '72%', backgroundColor: colors.surface2, padding: 8, borderRadius: 8 }}>
             <Text style={{ color: colors.text }} numberOfLines={2}>{importing}</Text>
           </View>
         ) : null}
@@ -305,9 +333,61 @@ export default function Editor() {
         )}
       </View>
       </View>
+
+      <Modal visible={previewSettings} transparent animationType="fade" onRequestClose={() => setPreviewSettings(false)}>
+        <Pressable
+          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' }}
+          onPress={() => setPreviewSettings(false)}
+          accessible={false}
+        >
+          {/* Swallow taps so pressing inside the sheet does not close it. */}
+          <Pressable
+            style={{ backgroundColor: colors.surface, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: space.lg, paddingBottom: space.xl, gap: space.md }}
+            onPress={() => {}}
+            accessible={false}
+          >
+            <Row style={{ justifyContent: 'space-between' }}>
+              <Text style={{ color: colors.text, fontSize: font.lg, fontWeight: '700' }}>{t('preview.title')}</Text>
+              <IconButton compact glyph="✕" label={t('common.close')} onPress={() => setPreviewSettings(false)} testID="preview-settings-close" />
+            </Row>
+
+            <Text style={{ color: colors.textDim, fontSize: font.sm }}>{t('preview.aspect')}</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.sm }}>
+              {(Object.keys(ASPECTS) as Aspect[]).map((a) => {
+                const dims = ASPECTS[a];
+                const active = project.canvas.width === dims.width && project.canvas.height === dims.height;
+                return <Chip key={a} label={a} active={active} onPress={() => applyCanvas({ width: dims.width, height: dims.height })} testID={`preview-aspect-${a}`} />;
+              })}
+            </ScrollView>
+
+            <Text style={{ color: colors.textDim, fontSize: font.sm }}>{t('preview.background')}</Text>
+            <Row>
+              {PREVIEW_BACKGROUNDS.map((bg) => (
+                <Pressable
+                  key={bg}
+                  accessibilityRole="button"
+                  accessibilityLabel={bg}
+                  accessibilityState={{ selected: project.canvas.background.toLowerCase() === bg }}
+                  onPress={() => applyCanvas({ background: bg })}
+                  testID={`preview-bg-${bg.slice(1, 7)}`}
+                  style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: bg, borderWidth: 2, borderColor: project.canvas.background.toLowerCase() === bg ? colors.accent : colors.border }}
+                />
+              ))}
+            </Row>
+
+            <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <Button compact label={t('preview.resetZoom')} disabled={selected?.kind !== 'video'} onPress={resetZoom} testID="preview-reset-zoom" />
+              <Text style={{ color: colors.textDim, fontSize: font.sm, flex: 1, marginLeft: space.md }}>{t('preview.zoomHint')}</Text>
+            </Row>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }
+
+/** Background colors for the canvas behind the clips (RGBA, same format as project.canvas.background). */
+const PREVIEW_BACKGROUNDS = ['#000000ff', '#ffffffff', '#f2f2f2ff', '#111827ff', '#1d4ed8ff', '#16a34aff'];
 
 const HEADER_H = 56;
 const TRANSPORT_H = 48;

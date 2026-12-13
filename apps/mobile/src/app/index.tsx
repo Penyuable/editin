@@ -45,7 +45,7 @@ export default function Projects() {
         </View>
       ))}
       <Text style={{ color: colors.textDim }}>{t('projects.aspect')}</Text>
-      <Segmented<Aspect> value={aspect} onChange={setAspect} options={(['9:16', '1:1', '16:9'] as Aspect[]).map((a) => ({ value: a, label: a }))} />
+      <Segmented<Aspect> value={aspect} onChange={setAspect} options={(['9:16', '1:1', '16:9', '4:5', '3:4'] as Aspect[]).map((a) => ({ value: a, label: a }))} />
       <Button label={`+ ${t('projects.new')}`} kind="primary" onPress={() => void create()} testID="new-project" />
       <FlatList
         data={rows}

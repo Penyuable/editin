@@ -65,6 +65,7 @@ class VideoEngineModule : Module() {
         Function("seek") { time: Double, exact: Boolean -> engine().seek(time, exact); Unit }
         Function("setPreviewQuality") { q: String -> engine().setPreviewQuality(q); Unit }
         Function("refreshPreview") { engine?.refreshPreview(); Unit }
+        Function("flushPreview") { engine?.flushPreview(); Unit }
         Function("setCompareSplit") { clipId: String, x: Double -> engine().setCompareSplit(clipId, x); Unit }
 
         AsyncFunction("export") { options: Map<String, Any?>, promise: Promise ->

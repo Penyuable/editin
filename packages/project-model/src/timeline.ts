@@ -14,6 +14,7 @@ import {
   clipEnd,
   type Animatable,
   type AudioClip,
+  type Canvas,
   type Clip,
   type Ease,
   type EffectType,
@@ -572,6 +573,21 @@ export function setTrackFlag(p: Project, trackId: string, flag: 'muted' | 'hidde
 
 export function renameProject(p: Project, name: string): void {
   p.name = name.slice(0, 200);
+}
+
+/**
+ * Change the preview canvas (aspect ratio / background). Clips keep their timeline positions and
+ * transforms: the canvas is the frame every track is composited into, so only the output shape
+ * changes. Dimensions are kept even (encoders reject odd sizes).
+ */
+export function setCanvas(p: Project, patch: Partial<Pick<Canvas, 'width' | 'height' | 'fps' | 'background'>>): void {
+  const next = { ...p.canvas, ...patch };
+  if (!Number.isInteger(next.width) || next.width < 16 || next.width > 4096) throw new TimelineError('invalid canvas width');
+  if (!Number.isInteger(next.height) || next.height < 16 || next.height > 4096) throw new TimelineError('invalid canvas height');
+  if (next.width % 2 !== 0 || next.height % 2 !== 0) throw new TimelineError('canvas size must be even');
+  if (![24, 25, 30, 60].includes(next.fps)) throw new TimelineError('invalid canvas fps');
+  if (!/^#[0-9a-fA-F]{8}$/.test(next.background)) throw new TimelineError('invalid canvas background');
+  p.canvas = next;
 }
 
 // ---------- snapping ----------

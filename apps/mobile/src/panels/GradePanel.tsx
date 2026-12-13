@@ -1,16 +1,17 @@
 import { VideoEngine } from '@klipr/engine-js';
 import { defaultGrade, HSL_COLORS, timeline, type Curve, type Grade, type HslColor, type VideoClip } from '@klipr/project-model';
 import * as DocumentPicker from 'expo-document-picker';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { useEditor } from '../lib/engine';
+import { flushPreview, useEditor } from '../lib/engine';
 import { importLut, listLibrary, savePreset, type LibraryItem } from '../lib/storage/library';
-import { Button, Row, Segmented, Slider } from '../ui/controls';
+import { Button, Chip, Row, Segmented, Slider } from '../ui/controls';
 import { colors, space } from '../ui/theme';
 import { CurveEditor } from './CurveEditor';
 
 type Tab = 'basic' | 'curves' | 'hsl' | 'lut' | 'presets';
+const TABS: Tab[] = ['basic', 'curves', 'hsl', 'lut', 'presets'];
 const CHANNEL_COLORS = { master: '#FFFFFF', r: '#FF5A5A', g: '#4CD964', b: '#4C8DFF' } as const;
 const SWATCH: Record<HslColor, string> = { red: '#E5484D', orange: '#F76B15', yellow: '#FFC53D', green: '#46A758', aqua: '#12A594', blue: '#0090FF', purple: '#8E4EC6', magenta: '#D6409F' };
 
@@ -24,11 +25,24 @@ export function GradePanel({ clip }: { clip: VideoClip }) {
   const [band, setBand] = useState<HslColor>('orange');
   const [compare, setCompare] = useState(false);
   const g = clip.grade;
+  // The engine debounces paused-preview rebuilds; a long slider drag would otherwise show its
+  // result only after the finger stops. Ask for a fresh frame at most every ~220 ms while dragging.
+  const lastFlush = useRef(0);
+  const live = useCallback(() => {
+    const now = Date.now();
+    if (now - lastFlush.current < 220) return;
+    lastFlush.current = now;
+    flushPreview();
+  }, []);
 
-  const set = (patch: Partial<Grade>, key: string) => run('grade', (d) => timeline.setGrade(d, clip.id, patch), { coalesceKey: `grade:${clip.id}:${key}` });
+  const set = (patch: Partial<Grade>, key: string) => {
+    run('grade', (d) => timeline.setGrade(d, clip.id, patch), { coalesceKey: `grade:${clip.id}:${key}` });
+    live();
+  };
 
   useEffect(() => {
     VideoEngine.setCompareSplit(clip.id, compare ? 0.5 : -1);
+    flushPreview();
     return () => VideoEngine.setCompareSplit(clip.id, -1);
   }, [compare, clip.id]);
 
@@ -47,17 +61,21 @@ export function GradePanel({ clip }: { clip: VideoClip }) {
   );
 
   return (
-    <View style={{ flex: 1, gap: space.sm }}>
-      <Segmented<Tab>
-        value={tab}
-        onChange={setTab}
-        options={(['basic', 'curves', 'hsl', 'lut', 'presets'] as Tab[]).map((v) => ({ value: v, label: t(`grade.${v}`) }))}
-      />
-      <Row>
-        <Button label={t('grade.compare')} kind={compare ? 'primary' : 'ghost'} onPress={() => setCompare((c) => !c)} />
-        <Button label={t('common.reset')} onPress={() => run('reset grade', (d) => timeline.resetGrade(d, clip.id))} />
-      </Row>
-      <ScrollView contentContainerStyle={{ paddingBottom: space.xl }}>
+    <View style={{ flex: 1, minHeight: 0, gap: space.sm }}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ flexGrow: 0, flexShrink: 0 }}
+        contentContainerStyle={{ gap: 6, alignItems: 'center' }}
+      >
+        {TABS.map((v) => (
+          <Chip key={v} label={t(`grade.${v}`)} active={tab === v} onPress={() => setTab(v)} testID={`grade-tab-${v}`} />
+        ))}
+        <View style={{ width: 1, height: 22, backgroundColor: colors.border, marginHorizontal: 2 }} />
+        <Button compact label={t('grade.compare')} kind={compare ? 'primary' : 'ghost'} onPress={() => setCompare((c) => !c)} />
+        <Button compact label={t('common.reset')} onPress={() => run('reset grade', (d) => timeline.resetGrade(d, clip.id))} />
+      </ScrollView>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: space.xl }}>
         {tab === 'basic' && (
           <View>
             {slider('exposure', -4, 4)}

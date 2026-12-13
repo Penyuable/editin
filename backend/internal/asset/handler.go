@@ -1,5 +1,3 @@
-// Package asset serves the LUT / preset / font / template catalog, user uploads via presigned
-// URLs, and opt-in media backup (never without explicit consent, WARN-05).
 package asset
 
 import (
@@ -23,21 +21,18 @@ import (
 	"klipr/backend/internal/platform/storage"
 )
 
-// Handler serves /v1/assets and /v1/media.
+
 type Handler struct {
 	q          *dbq.Queries
 	store      storage.Store
 	presignTTL time.Duration
 }
-
-// NewHandler creates the asset handler.
 func NewHandler(pool *pgxpool.Pool, store storage.Store, presignTTL time.Duration) *Handler {
 	return &Handler{q: dbq.New(pool), store: store, presignTTL: presignTTL}
 }
 
 var assetTypes = map[string]bool{"lut": true, "preset": true, "font": true, "template": true, "sticker": true}
 
-// Asset is the API representation of an asset.
 type Asset struct {
 	ID        string          `json:"id"`
 	Type      string          `json:"type"`

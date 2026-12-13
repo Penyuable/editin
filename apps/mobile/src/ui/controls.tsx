@@ -5,7 +5,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Icon, type IconName } from './Icon';
 import { colors, font, space, TOUCH } from './theme';
 
-export function Button(props: { label: string; onPress: () => void; kind?: 'primary' | 'ghost' | 'danger'; disabled?: boolean; style?: StyleProp<ViewStyle>; testID?: string }) {
+export function Button(props: { label: string; onPress: () => void; kind?: 'primary' | 'ghost' | 'danger'; disabled?: boolean; compact?: boolean; style?: StyleProp<ViewStyle>; testID?: string }) {
   const kind = props.kind ?? 'ghost';
   return (
     <Pressable
@@ -17,6 +17,7 @@ export function Button(props: { label: string; onPress: () => void; kind?: 'prim
       onPress={props.onPress}
       style={({ pressed }) => [
         styles.button,
+        props.compact && styles.buttonCompact,
         kind === 'primary' && { backgroundColor: colors.accent },
         kind === 'danger' && { backgroundColor: colors.danger },
         pressed && { opacity: 0.7 },
@@ -24,7 +25,23 @@ export function Button(props: { label: string; onPress: () => void; kind?: 'prim
         props.style,
       ]}
     >
-      <Text style={[styles.buttonText, kind === 'primary' && { color: colors.accentText }]}>{props.label}</Text>
+      <Text style={[styles.buttonText, props.compact && { fontSize: font.sm }, kind === 'primary' && { color: colors.accentText }]}>{props.label}</Text>
+    </Pressable>
+  );
+}
+
+/** Compact pill tab (36dp) used for panel and color-mode switchers. */
+export function Chip(props: { label: string; active?: boolean; onPress: () => void; testID?: string }) {
+  return (
+    <Pressable
+      testID={props.testID}
+      accessibilityRole="tab"
+      accessibilityLabel={props.label}
+      accessibilityState={{ selected: !!props.active }}
+      onPress={props.onPress}
+      style={({ pressed }) => [styles.chip, props.active && styles.chipActive, pressed && { opacity: 0.7 }]}
+    >
+      <Text style={[styles.chipText, props.active && { color: colors.text }]}>{props.label}</Text>
     </Pressable>
   );
 }
@@ -41,6 +58,7 @@ export function IconButton(props: {
   onPress: () => void;
   disabled?: boolean;
   active?: boolean;
+  style?: StyleProp<ViewStyle>;
   testID?: string;
 }) {
   const fg = props.primary ? colors.accentText : colors.text;
@@ -58,6 +76,7 @@ export function IconButton(props: {
         props.active && { backgroundColor: colors.surface2 },
         props.primary && { backgroundColor: colors.accent },
         (pressed || props.disabled) && { opacity: 0.4 },
+        props.style,
       ]}
     >
       {props.icon ? <Icon name={props.icon} size={20} color={fg} /> : <Text style={[styles.iconGlyph, { color: fg }]}>{props.glyph}</Text>}
@@ -180,7 +199,11 @@ export function Label(props: { children: ReactNode; dim?: boolean }) {
 
 const styles = StyleSheet.create({
   button: { minHeight: TOUCH, paddingHorizontal: space.lg, borderRadius: 10, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
+  buttonCompact: { minHeight: 36, paddingHorizontal: space.md, borderRadius: 18 },
   buttonText: { color: colors.text, fontSize: font.md, fontWeight: '600' },
+  chip: { height: 36, paddingHorizontal: space.md, justifyContent: 'center', borderRadius: 18, backgroundColor: colors.surface },
+  chipActive: { backgroundColor: colors.surface2 },
+  chipText: { color: colors.textDim, fontSize: font.sm, fontWeight: '600' },
   icon: { minWidth: TOUCH + 12, minHeight: TOUCH + 8, alignItems: 'center', justifyContent: 'center', borderRadius: 10, paddingHorizontal: 4 },
   iconCompact: { width: 40, minWidth: 40, minHeight: 40, paddingHorizontal: 0 },
   iconGlyph: { color: colors.text, fontSize: 18 },

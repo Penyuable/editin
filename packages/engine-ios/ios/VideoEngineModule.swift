@@ -45,6 +45,8 @@ public class VideoEngineModule: Module {
     // Android releases its decoders here; the iOS player is kept (AVPlayer frees them itself).
     Function("unload") { self.engine.pause() }
     Function("refreshPreview") { }
+    // No paused-preview redraw debounce on iOS: SwiftUI/AVPlayerLayer shows edits immediately.
+    Function("flushPreview") { }
 
     View(VideoEngineView.self) {}
 

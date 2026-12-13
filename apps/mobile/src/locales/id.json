@@ -65,6 +65,14 @@
     "transitionShortened": "Dipersingkat: footage di sekitar potongan tidak cukup",
     "playheadOutside": "Geser playhead ke atas klip yang dipilih"
   },
+  "preview": {
+    "title": "Preview",
+    "customize": "Atur preview",
+    "aspect": "Rasio",
+    "background": "Latar",
+    "zoomHint": "Geser untuk memindah, cubit untuk zoom, ketuk dua kali untuk mengembalikan klip terpilih.",
+    "resetZoom": "Reset zoom"
+  },
   "grade": {
     "basic": "Dasar",
     "curves": "Kurva",

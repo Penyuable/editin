@@ -28,6 +28,8 @@ declare class VideoEngineModule extends NativeModule<EngineEvents> {
   setPreviewQuality(q: PreviewQuality): void;
   /** Retry after a preview error: recreates the preview player at the last position. */
   refreshPreview(): void;
+  /** Apply pending visual edits to the paused preview now (skips the rebuild debounce). */
+  flushPreview?(): void;
   /** Before/after split for the selected clip (x in 0..1), or -1 to disable. */
   setCompareSplit(clipId: string, x: number): void;
   export(options: ExportOptions): Promise<ExportResult>;

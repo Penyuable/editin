@@ -68,4 +68,15 @@ export const useEditor = createEditorStore({
   save: (project) => {
     scheduleSave(project, (e) => reportError(e, { op: 'autosave' }));
   },
+  flush: () => flushPreview(),
 });
+
+/**
+ * Ask the engine to apply pending visual edits to the paused preview now (instead of waiting for
+ * its rebuild debounce). Queued after the patches it depends on, never before them.
+ */
+export function flushPreview(): void {
+  enqueue('engine.flush', async () => {
+    VideoEngine.flushPreview?.();
+  });
+}

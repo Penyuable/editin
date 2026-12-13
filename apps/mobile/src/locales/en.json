@@ -65,6 +65,14 @@
     "transitionShortened": "Shortened: not enough extra footage around the cut",
     "playheadOutside": "Move the playhead over the selected clip"
   },
+  "preview": {
+    "title": "Preview",
+    "customize": "Customize preview",
+    "aspect": "Aspect ratio",
+    "background": "Background",
+    "zoomHint": "Drag to move, pinch to zoom, double-tap to reset the selected clip.",
+    "resetZoom": "Reset zoom"
+  },
   "grade": {
     "basic": "Basic",
     "curves": "Curves",

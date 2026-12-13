@@ -18,6 +18,8 @@ export const ASPECTS = {
   '9:16': { width: 1080, height: 1920 },
   '1:1': { width: 1080, height: 1080 },
   '16:9': { width: 1920, height: 1080 },
+  '4:5': { width: 1080, height: 1350 },
+  '3:4': { width: 1080, height: 1440 },
 } as const;
 export type Aspect = keyof typeof ASPECTS;
 
