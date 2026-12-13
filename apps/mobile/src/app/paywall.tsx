@@ -9,7 +9,7 @@ import { storeAdapter } from '../lib/billing.store';
 import { Button } from '../ui/controls';
 import { colors, font, space } from '../ui/theme';
 
-/** Paywall (F-16). Pro is granted only after server-side receipt verification (WARN-04). */
+
 export default function Paywall() {
   const { t } = useTranslation();
   const me = useSession((s) => s.me);
@@ -29,7 +29,6 @@ export default function Paywall() {
       </View>
     );
   }
-
   const purchase = async (id: string) => {
     setBusy(true);
     setError(null);
@@ -43,7 +42,6 @@ export default function Paywall() {
       setBusy(false);
     }
   };
-
   return (
     <View style={{ flex: 1, padding: space.lg, gap: space.md }}>
       <Text style={{ color: colors.text, fontSize: font.xl, fontWeight: '700' }}>{t('paywall.title')}</Text>
