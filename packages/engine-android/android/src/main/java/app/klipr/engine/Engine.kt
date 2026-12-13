@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.view.Surface
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -198,7 +199,10 @@ class Engine(private val context: Context, private val events: EngineEvents) {
         val s = state ?: return
         val p = s.project
         val key = structure(p, minOf(previewSize(p).width, previewSize(p).height))
-        if (!force && key == structureKey) return
+        if (!force && key == structureKey) {
+            redrawPaused()
+            return
+        }
         structureKey = key
         main.removeCallbacks(rebuildNow)
         if (force) main.post(rebuildNow) else main.postDelayed(rebuildNow, REBUILD_DEBOUNCE_MS)
@@ -232,7 +236,7 @@ class Engine(private val context: Context, private val events: EngineEvents) {
         var pos = startMs ?: old?.currentPosition ?: lastPositionMs
         // Starting at (or past) the end shows nothing and leaves an already-ended player.
         if (endMs > 0 && pos >= endMs) pos = lastFrameMs()
-        val wasPlaying = playAfter ?: (old?.isPlaying == true)
+        val wasPlaying = playAfter ?: (old?.playWhenReady == true)
         main.removeCallbacks(timeTicker)
         main.removeCallbacks(flushSeek)
         pendingSeekMs = -1L
@@ -273,10 +277,12 @@ class Engine(private val context: Context, private val events: EngineEvents) {
         // CompositionPlayer defaults to a single-input graph, which ignores every sequence but
         // one; multi-track layering and A/B-roll transitions need the multiple-input graph.
         val pl = CompositionPlayer.Builder(context)
+            .setAudioAttributes(AudioAttributes.DEFAULT, true)
             .setVideoGraphFactory(MultipleInputVideoGraph.Factory(CompositionFactory.frameProcessorFactory()))
             .build()
         pl.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (player !== pl) return
                 events.emit("onStateChange", mapOf("state" to if (isPlaying) "playing" else "paused"))
                 if (isPlaying) {
                     playingSince = System.nanoTime()
@@ -427,11 +433,16 @@ class Engine(private val context: Context, private val events: EngineEvents) {
         }
     }
 
-    /** Redraws the paused frame (new surface, compare split) without touching an ended player. */
+    /**
+     * MultipleInputVideoGraph does not support redraw, and a same-position seek may reuse the
+     * already processed frame. Recreate the paused preview to apply live effect changes.
+     * Debouncing keeps slider drags from repeatedly allocating decoders and GL resources.
+     */
     private fun redrawPaused() {
         val pl = player ?: return
-        if (pl.isPlaying) return
-        if (playerEnded || playerFailed) doRebuild(pl.currentPosition, false) else pl.seekTo(pl.currentPosition)
+        if (pl.playWhenReady) return // includes buffering while playback is requested
+        main.removeCallbacks(rebuildNow)
+        main.postDelayed(rebuildNow, REBUILD_DEBOUNCE_MS)
     }
 
     fun setPreviewQuality(q: String) = main.post {

@@ -10,6 +10,7 @@ import android.opengl.EGLSurface
 import android.opengl.GLES30
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.klipr.engine.gl.GeneratedShaders
 import app.klipr.engine.core.CubeLut
 import app.klipr.engine.core.CurveTable
 import app.klipr.engine.core.EngineProject
@@ -60,6 +61,37 @@ class GoldenFrameTest {
         EGL14.eglDestroySurface(display, surface)
         EGL14.eglDestroyContext(display, context)
         EGL14.eglTerminate(display)
+    }
+
+    @Test
+    fun sharedProgramsAreReleasedWithTheirLastOwner() {
+        GlKit.retainCurrentContext()
+        GlKit.retainCurrentContext()
+        val first = GlKit.program("blit")
+        GlKit.releaseContextOwner()
+        org.junit.Assert.assertSame(first, GlKit.program("blit"))
+        GlKit.releaseContextOwner()
+        org.junit.Assert.assertFalse(GLES30.glIsProgram(first.id))
+        GlKit.retainCurrentContext()
+        org.junit.Assert.assertNotSame(first, GlKit.program("blit"))
+        GlKit.releaseContextOwner()
+    }
+
+    @Test
+    fun everyEffectCompilesAndDraws() {
+        val input = GlKit.whiteTexture()
+        val target = RenderTarget(16, 16)
+        try {
+            for (type in GeneratedShaders.EFFECT_PARAMS.keys) {
+                target.bind()
+                GlKit.program("fx_$type").draw(intArrayOf(input), intArrayOf(GLES30.GL_TEXTURE_2D),
+                    floatArrayOf(1f / 16, 1f / 16, 0.5f, 1f, 0.5f, 0.5f, 0f, 0f))
+                GlKit.check("effect $type")
+            }
+        } finally {
+            target.release()
+            GlKit.deleteTexture(input)
+        }
     }
 
     private fun png(name: String): Bitmap = assets.open(name).use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inPremultiplied = true; inScaled = false })!! }

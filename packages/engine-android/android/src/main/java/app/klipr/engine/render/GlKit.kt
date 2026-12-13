@@ -38,8 +38,26 @@ object GlKit {
     // Programs are per EGL context; Media3 may use several (shared) contexts.
     private val programs = HashMap<Long, HashMap<String, KslProgram>>()
     private val vaos = HashMap<Long, Int>()
+    private val owners = HashMap<Long, Int>()
 
     private fun ctxKey(): Long = EGL14.eglGetCurrentContext().nativeHandle
+
+    /** Effects sharing a context also share programs. Drop the cache before that context dies:
+     * EGL may reuse its handle for a new player, where the old GL object ids are invalid. */
+    fun retainCurrentContext() {
+        val key = ctxKey()
+        synchronized(owners) { owners[key] = (owners[key] ?: 0) + 1 }
+    }
+
+    fun releaseContextOwner() {
+        val key = ctxKey()
+        val last = synchronized(owners) {
+            val remaining = (owners[key] ?: error("unowned GL context")) - 1
+            if (remaining == 0) owners.remove(key) else owners[key] = remaining
+            remaining == 0
+        }
+        if (last) releaseCurrentContext()
+    }
 
     fun program(name: String): KslProgram {
         val key = ctxKey()

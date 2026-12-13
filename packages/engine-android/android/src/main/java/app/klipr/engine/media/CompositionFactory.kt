@@ -116,7 +116,7 @@ class CompositionFactory(private val context: Context, private val fonts: FontRe
         val audio = mutableListOf<AudioProcessor>()
         if (!removeAudio) {
             audio += GainAudioProcessor(
-                item.clipId, state, item.start, item.speed,
+                item.clipId, state, item.start,
                 rampIn = item.incoming?.window?.let { it.start..it.end },
                 rampOut = item.outgoing?.window?.let { it.start..it.end },
                 forceMute = !media.hasAudio,
@@ -146,7 +146,7 @@ class CompositionFactory(private val context: Context, private val fonts: FontRe
                         .setStartPositionUs((max(0.0, item.sourceIn) * 1e6).roundToLong())
                         .setEndPositionUs(endUs).build()
                     val mi = MediaItem.Builder().setUri(media.localUri).setClippingConfiguration(clipping).build()
-                    val gain = GainAudioProcessor(item.clipId, state, item.start, item.speed, null, null, forceMute = clip == null)
+                    val gain = GainAudioProcessor(item.clipId, state, item.start, null, null, forceMute = clip == null)
                     val eb = EditedMediaItem.Builder(mi)
                         .setDurationUs(sourceDurationUs(media.duration, endUs))
                         .setRemoveVideo(true)

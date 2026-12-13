@@ -28,6 +28,7 @@ class ClipEffect(
     override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram = Program()
 
     private inner class Program : BaseGlShaderProgram(false, 1) {
+        init { GlKit.retainCurrentContext() }
         private val renderer = ClipRenderer(renderWidth, renderHeight)
         private var inW = 0
         private var inH = 0
@@ -53,8 +54,11 @@ class ClipEffect(
         }
 
         override fun release() {
-            super.release()
-            renderer.release()
+            try {
+                renderer.release()
+            } finally {
+                try { super.release() } finally { GlKit.releaseContextOwner() }
+            }
         }
 
         private fun clear(fbo: Int) {
@@ -97,6 +101,7 @@ class OverlayEffect(
     override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram = Program()
 
     private inner class Program : BaseGlShaderProgram(false, 1) {
+        init { GlKit.retainCurrentContext() }
         private val text = TextLayerRenderer(renderWidth, renderHeight, fonts)
 
         override fun configure(inputWidth: Int, inputHeight: Int) = Size(renderWidth, renderHeight)
@@ -119,8 +124,11 @@ class OverlayEffect(
         }
 
         override fun release() {
-            super.release()
-            text.release()
+            try {
+                text.release()
+            } finally {
+                try { super.release() } finally { GlKit.releaseContextOwner() }
+            }
         }
     }
 }

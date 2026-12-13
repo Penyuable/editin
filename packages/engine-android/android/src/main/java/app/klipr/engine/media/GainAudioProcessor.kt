@@ -13,8 +13,8 @@ import java.nio.ByteOrder
  * Per-clip volume, fade in/out and an automatic crossfade inside transition windows.
  * Volume/fades are read live from [EngineState] (no composition rebuild on slider drags).
  *
- * Position tracking assumes processors see source-rate audio before Media3's speed change, so
- * elapsed source seconds are divided by speed to get timeline seconds (exact at speed 1).
+ * Media3 applies EditedMediaItem speed before user audio effects. Buffers and flush offsets
+ * here are already in presentation time; applying speed again can fade slow clips to silence.
  */
 @UnstableApi
 class GainAudioProcessor(
@@ -22,7 +22,6 @@ class GainAudioProcessor(
     private val state: EngineState,
     /** Timeline time of the item's first sample (clip.start - transition pre-roll). */
     private val itemStart: Double,
-    private val speed: Double,
     /** Crossfade ramps (timeline seconds) for transition windows; null when none. */
     private val rampIn: ClosedFloatingPointRange<Double>?,
     private val rampOut: ClosedFloatingPointRange<Double>?,
@@ -72,9 +71,9 @@ class GainAudioProcessor(
         val fmt = inputAudioFormat
         val bytesPerFrame = fmt.bytesPerFrame
         val frames = remaining / bytesPerFrame
-        val sourceElapsed = positionOffsetSec + framesSinceFlush.toDouble() / fmt.sampleRate
+        val elapsed = positionOffsetSec + framesSinceFlush.toDouble() / fmt.sampleRate
         // One gain per buffer (buffers are ~10-20 ms): smooth enough for fades and cheap.
-        val gain = gainAt(itemStart + sourceElapsed / speed)
+        val gain = gainAt(itemStart + elapsed)
         val out = replaceOutputBuffer(remaining).order(ByteOrder.nativeOrder())
         val input = inputBuffer.order(ByteOrder.nativeOrder())
         if (fmt.encoding == C.ENCODING_PCM_16BIT) {
